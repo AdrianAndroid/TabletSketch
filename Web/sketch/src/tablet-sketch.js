@@ -462,6 +462,12 @@ function bundledLibraryItem(itemId) {
 
 function placeLibraryItem(item) {
   if (!item?.elements?.length) return false;
+  // 插入前记住工具：素材是一次性动作，插完要能直接接着用笔，不能强制停在 selection。
+  const currentTool = api.getAppState().activeTool || { type: "selection" };
+  const restoredTool = {
+    type: currentTool.type || "selection",
+    locked: !!currentTool.locked
+  };
   const center = sceneCenter();
   const source = restoreElements(item.elements, null);
   const minX = Math.min(...source.map((element) => element.x));
@@ -470,22 +476,31 @@ function placeLibraryItem(item) {
   const maxY = Math.max(...source.map((element) => element.y + (element.height || 0)));
   const dx = center.x - (minX + maxX) / 2;
   const dy = center.y - (minY + maxY) / 2;
+  // 多元素素材作为一个组选中，避免一堆元素各自带框，看起来像还在选择中。
+  const groupId = source.length > 1
+    ? `tslib-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    : null;
 
   const placed = source.map((element) => ({
     ...element,
     id: `${element.id}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     x: element.x + dx,
-    y: element.y + dy
+    y: element.y + dy,
+    ...(groupId
+      ? { groupIds: [...new Set([...(element.groupIds || []), groupId])] }
+      : {})
   }));
 
   api.updateScene({
     elements: [...api.getSceneElements(), ...placed],
     appState: {
       selectedElementIds: Object.fromEntries(placed.map((element) => [element.id, true])),
-      activeTool: { type: "selection" }
+      activeTool: restoredTool
     },
     captureUpdate: "IMMEDIATELY"
   });
+  // 用户刚通过素材动作表达了工具意图，别让启动阶段的默认画笔再覆盖。
+  userPickedTool = true;
   return true;
 }
 

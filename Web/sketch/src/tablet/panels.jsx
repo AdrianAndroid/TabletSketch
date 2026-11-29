@@ -215,6 +215,11 @@ export function LibraryPanel({ side, onClose }) {
                     window.dispatchEvent(
                       new CustomEvent("ts:toast", { detail: ok ? "已插入素材" : "素材插入失败" })
                     );
+                    if (ok) {
+                      // 插入是一次性动作：成功就退场，让笔直接落回画布。
+                      setActiveId(null);
+                      onClose();
+                    }
                   }}
                 >
                   <LibraryThumb item={item} />

@@ -363,7 +363,10 @@ const SCENARIO = String.raw`(async () => {
       waited += 200;
     }
     log("素材缩略图渲染", $$(".ts-lib-thumb svg").length > 0, $$(".ts-lib-thumb svg").length + " / " + $$(".ts-lib-item").length);
-    const beforeCount = window.tabletSketch?.getSceneElements?.().length || 0;
+    const beforeElements = window.tabletSketch?.getSceneElements?.() || [];
+    const beforeCount = beforeElements.length;
+    const beforeIds = new Set(beforeElements.map((element) => element.id));
+    const toolBeforeInsert = window.tabletSketch?.getTool?.();
     const firstItem = $(".ts-lib-item");
     if (firstItem) {
       const r = center(firstItem);
@@ -371,9 +374,22 @@ const SCENARIO = String.raw`(async () => {
       log("素材项在最上层可点", !!hit?.closest?.(".ts-lib-item"), hit?.className || hit?.tagName || "null");
       click(hit || firstItem);
       await sleep(600);
-      const afterCount = window.tabletSketch?.getSceneElements?.().length || 0;
+      const afterElements = window.tabletSketch?.getSceneElements?.() || [];
+      const afterCount = afterElements.length;
       log("点击素材贴到画布", afterCount > beforeCount, beforeCount + " -> " + afterCount);
       log("插入后进入选中态", (window.tabletSketch?.getContext?.().selectedCount || 0) > 0, "");
+      log("插入后素材面板关闭", !$(".ts-panel") && !$(".ts-lib-detail"),
+          "panel=" + !!$(".ts-panel") + " detail=" + !!$(".ts-lib-detail"));
+      log("插入后分类高亮清除", !$(".ts-lib.is-on"), $(".ts-lib.is-on")?.textContent || "none");
+      log("插入后工具恢复", window.tabletSketch?.getTool?.() === toolBeforeInsert,
+          toolBeforeInsert + " -> " + window.tabletSketch?.getTool?.());
+      const added = afterElements.filter((element) => !beforeIds.has(element.id));
+      const commonGroups = added.length
+        ? added.reduce((acc, element) =>
+            acc.filter((id) => (element.groupIds || []).includes(id)), added[0].groupIds || [])
+        : [];
+      log("多元素素材作为一个组", added.length > 1 && commonGroups.length > 0,
+          added.length + " 个元素 / 共同组 " + commonGroups.length);
     } else {
       log("点击素材贴到画布", false, "详情里没有素材项");
     }
