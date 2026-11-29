@@ -6,9 +6,9 @@
 
 窗口本身就是板面：上方一排是手写板 8 个板载键的按键带，下方是 16:9 手写区。笔的坐标只映射到手写区，悬停有跟随圆圈，轻触即出墨，压力控制粗细。
 
-![TabletSketch 主界面](Docs/images/app-window.png)
+![TabletSketch 主界面](Docs/images/features/01-overview.png)
 
-*上图是真机实拍：笔尖在板上走的每一笔，粗细都来自压力值。右上角绿点是板子连接状态，右侧是自绘浮岛工具面板。*
+*窗口即板面：上方是 8 个板载键的按键带，下方是 16:9 手写区；右上角绿点是板子连接状态，右侧是自绘浮岛，下方悬浮的是压感 / 倾角读数板。*
 
 ## 它现在能做什么
 
@@ -26,9 +26,59 @@
 | 样式环 / 浮岛 / 素材库 | ✅ 两级同心环调样式，不依赖 Excalidraw 原生 chrome |
 | 画板存取 | ✅ `.excalidraw` 文件，⌘S 静默保存 |
 
-![板载键按键带](Docs/images/key-band.png)
+## 功能截图
 
-*按键带常驻显示 1–8，按下时对应位置亮 26pt 主色圆，180ms 后消失。*
+以下画面由离屏渲染生成（脚本 `Tools/screenshots/main.js`）：页面是真实前端，笔迹经 `ts:hid` 注入同一个事件源，不是贴图。
+
+### 笔迹与压感
+
+| 压感控制粗细 | 压感 / 倾角读数 |
+|---|---|
+| ![三档压力对应的线宽](Docs/images/features/02-pressure.png) | ![压感与倾角读数板](Docs/images/features/12-telemetry.png) |
+| 同一支笔，轻触到重压，线宽连续变化 | 原始压力 `12800 / 16383`，整形后 `0.91`，倾角 `25°` |
+
+![真机实拍笔迹](Docs/images/app-window.png)
+
+*真机实拍：笔尖在板上走过的每一笔，粗细都来自压力值。*
+
+### 板载键
+
+| 常亮与按下反馈 |
+|---|
+| ![板载键 1 画笔常亮，按下时瞬时高亮](Docs/images/features/03-pad-band.png) |
+| 按键带常驻显示 1–8；当前工具对应的键实色常亮，按下那一刻整卡再亮一层。右侧浮岛的画笔格同步常亮。 |
+
+### 样式环（笔侧键 1）
+
+| 一级：样式类别 | 二级：具体取值 |
+|---|---|
+| ![样式环一级类别](Docs/images/features/04-style-ring-l1.png) | ![样式环二级取值](Docs/images/features/05-style-ring-l2.png) |
+| 描边 / 背景 / 透明度 / 宽度，中心为取消 | 选中描边后展开颜色，中心为返回 |
+
+| 悬停高亮（侧键确认） | 笔尖拾取 |
+|---|---|
+| ![样式环悬停扇区高亮](Docs/images/features/07-style-hover-confirm.png) | ![笔尖下的图元自动拾取](Docs/images/features/08-pick-under-pen.png) |
+| 笔尖停在扇区上会高亮，再按侧键 1 即执行该扇区 | 无选中时把笔尖压在图元上按侧键 1，自动选中并开环 |
+
+### 工具环（笔侧键 2）
+
+| 工具环 |
+|---|
+| ![工具环](Docs/images/features/06-tool-ring.png) |
+| 画笔 / 橡皮 / 矩形 / 箭头等工具扇区；悬停高亮后按侧键 2 确认切换，与笔尖点击等价。 |
+
+### 面板
+
+| 更多菜单 | 素材库 |
+|---|---|
+| ![更多菜单面板](Docs/images/features/09-panels.png) | ![素材库面板](Docs/images/features/10-library.png) |
+| 撤销 / 重做 / 全选 / 图层 / 保存等 | 16 组内置素材，按线框、组件、表单等分类 |
+
+### 设置
+
+![设置面板](Docs/images/features/11-settings.png)
+
+*启动模式、交互开关，以及左 / 右浮岛、笔侧键 1 / 2、板载键、配置档与日志等分区；修改板载键绑定时顶部预览实时跟随。*
 
 ## 目标设备
 
@@ -109,10 +159,11 @@ TabletSketch/
 ├── Docs/
 │   ├── HANDOFF.md             # 交接文档：做过什么、还剩什么、踩过哪些坑
 │   ├── research/              # Deco 640 协议预研
-│   └── images/                # README 配图
+│   └── images/features/       # README 功能截图（12 张）
 ├── Tools/DecoProbe.swift      # 只读 HID 探针
 ├── Tools/make-icon.swift      # 自绘应用图标（生成 Resources/AppIcon.icns）
-└── Tools/ui-test/main.js      # 离屏 UI 回归（不显示窗口、不启动 HID）
+├── Tools/ui-test/main.js      # 离屏 UI 回归（不显示窗口、不启动 HID）
+└── Tools/screenshots/main.js  # 离屏生成 README 功能截图
 ```
 
 ## OpenSpec 工作流
