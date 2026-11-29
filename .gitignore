@@ -40,3 +40,6 @@ Web/app/release/
 # 本地 agent 会话数据
 .myflicker/
 .workbuddy/
+
+# 站点图片由 Scripts/sync-site-images.sh 从 Docs/images 同步，不重复入库
+site/images/
