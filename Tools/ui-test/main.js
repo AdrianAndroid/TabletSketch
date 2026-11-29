@@ -980,6 +980,78 @@ const SCENARIO = String.raw`(async () => {
     }
   }
 
+  // ==== 笔迹按帧批量派发回归 ====
+  // 验证同帧多个 changed 全部按序派发（不丢点）、began/ended 即时、鼠标路径不受影响。
+  {
+    const brB = window.tabletSketch;
+    const canvas = $("canvas.excalidraw__canvas.interactive") || $("canvas.excalidraw__canvas");
+    const stage = $(".ts-stage");
+    brB.clearSelection();
+    brB.clearCanvas();
+    brB.setTool("freedraw");
+    closePanel();
+    // 关掉上一组遗留的任意浮层（scrim 点击 = closeAll），再重置 strokeSource
+    $(".ts-scrim")?.click();
+    document.dispatchEvent(new CustomEvent("ts:hid", { detail: { t: "pen", ph: "leave" } }));
+    await sleep(200);
+
+    const r = stage.getBoundingClientRect();
+    const norm = (i) => ({ x: 0.12 + 0.1 * i, y: 0.3 + 0.05 * i });
+    const seen = [];
+    const onMove = (e) => {
+      if (e.pointerType === "pen" && e.pointerId === 8801) {
+        seen.push({ x: e.clientX, y: e.clientY, p: e.pressure });
+      }
+    };
+    canvas.addEventListener("pointermove", onMove);
+
+    // 起笔即时：began 派发后立刻应有 pointerdown（这里只统计 move，单独记 down）
+    const downs = [];
+    const ups = [];
+    const onDown = (e) => { if (e.pointerId === 8801) downs.push(e.clientX); };
+    const onUp = (e) => { if (e.pointerId === 8801) ups.push(e.clientX); };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointerup", onUp);
+
+    const send = (ph, pt, p = 0.5) => document.dispatchEvent(new CustomEvent("ts:hid", {
+      detail: { t: "pen", ph, x: pt.x, y: pt.y, p }
+    }));
+
+    send("began", norm(0));
+    // began 必须即刻派发 down，不等帧：同步检查
+    log("起笔即时派发 down", downs.length === 1, "downs=" + downs.length);
+
+    // 同一帧内连发 4 个 changed，压力各不相同
+    for (let i = 1; i <= 4; i++) send("changed", norm(i), 0.2 + 0.1 * i);
+    // 帧边界前：changed 应仍在队列里（尚未派发）
+    const beforeFrame = seen.length;
+    await sleep(60); // 跨过至少一帧
+    log("changed 按帧批量派发", seen.length === 4 && beforeFrame === 0,
+        "beforeFrame=" + beforeFrame + " after=" + seen.length);
+
+    // 顺序与坐标：派发顺序须与注入顺序一致
+    let orderOk = seen.length === 4;
+    if (orderOk) {
+      for (let i = 0; i < 4; i++) {
+        const pt = norm(i + 1);
+        const ex = r.left + pt.x * r.width;
+        const ey = r.top + pt.y * r.height;
+        if (Math.abs(seen[i].x - ex) > 1 || Math.abs(seen[i].y - ey) > 1) orderOk = false;
+      }
+    }
+    log("批量派发不丢点且顺序正确", orderOk,
+        seen.map((s) => Math.round(s.x)).join(","));
+
+    send("ended", norm(5));
+    log("收笔即时派发 up", ups.length === 1, "ups=" + ups.length);
+
+    canvas.removeEventListener("pointermove", onMove);
+    canvas.removeEventListener("pointerdown", onDown);
+    canvas.removeEventListener("pointerup", onUp);
+    brB.clearCanvas();
+    await sleep(120);
+  }
+
   return results;
 })()`;
 

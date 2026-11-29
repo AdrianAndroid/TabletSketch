@@ -188,6 +188,46 @@ function makePointerEvent(type, x, y, pressure) {
   });
 }
 
+/**
+ * 笔迹批量派发队列。
+ *
+ * 板子 200Hz+ 时一帧内会来 3–4 个 changed 报告。若每个报告到达就立刻
+ * dispatch PointerEvent，Excalidraw 一帧内会被触发多次重绘，节奏与屏幕
+ * 刷新不对齐，体感「发涩」。这里把命中画布的 changed 放进队列，在帧边界
+ * 一次性按序派发，让 React 批处理成一次重绘。
+ *
+ * 只改「派发时机」，不改「派发内容」：每个采样点仍然产生一个 PointerEvent，
+ * 坐标 / 压力 / 顺序与逐报告派发完全一致，不丢点、不改笔迹形状。
+ */
+const strokeQueue = [];
+let strokeRaf = 0;
+const STROKE_QUEUE_MAX = 512;
+
+function flushStrokeQueue() {
+  strokeRaf = 0;
+  if (!strokeQueue.length) return;
+  const target = canvasEl();
+  if (target) {
+    // 同一 JS 任务里连续派发，Excalidraw / React 会批处理成一帧重绘
+    for (let i = 0; i < strokeQueue.length; i++) {
+      const s = strokeQueue[i];
+      target.dispatchEvent(makePointerEvent("pointermove", s.x, s.y, s.p));
+    }
+  }
+  strokeQueue.length = 0;
+}
+
+function enqueueStroke(x, y, pressure) {
+  strokeQueue.push({ x, y, p: pressure });
+  if (strokeQueue.length >= STROKE_QUEUE_MAX) {
+    // 后台标签页 rAF 会暂停；积压到上限就同步 flush，防止无限堆积
+    if (strokeRaf) { cancelAnimationFrame(strokeRaf); strokeRaf = 0; }
+    flushStrokeQueue();
+    return;
+  }
+  if (!strokeRaf) strokeRaf = requestAnimationFrame(flushStrokeQueue);
+}
+
 /** 把一帧的笔采样点推成 pointerdown / pointermove / pointerup。 */
 function pushSamples(samples) {
   const target = canvasEl();
@@ -325,7 +365,16 @@ function applyHidEvent(payload, source = "pen") {
   const type =
     payload.ph === "began" ? "pointerdown" : payload.ph === "ended" ? "pointerup" : "pointermove";
   const pressure = payload.ph === "ended" ? 0 : shapePressure(payload.p || 0);
-  target.dispatchEvent(makePointerEvent(type, x, y, pressure));
+
+  if (source === "pen" && payload.ph === "changed") {
+    // 手写笔的连续采样按帧合并派发，鼠标路径保持逐事件派发（见 design.md）。
+    enqueueStroke(x, y, pressure);
+  } else {
+    // 起笔 / 收笔 / UI 点击必须即时：先 flush 队列里尚未派发的 changed，
+    // 保证 PointerEvent 顺序与 HID 报告顺序一致，不会把 move 排到 down/up 之后。
+    if (source === "pen" && strokeQueue.length) flushStrokeQueue();
+    target.dispatchEvent(makePointerEvent(type, x, y, pressure));
+  }
   if (payload.ph === "ended" && strokeSource === source) strokeSource = null;
 }
 
