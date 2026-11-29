@@ -12,6 +12,7 @@
 | [`express-keys`](express-keys/spec.md) | 8 板载键 + 2 笔侧键、默认映射、侧键 2 工具环、板载键应用接管、持久化、动作落到真实 API、撤销/重做走键盘动作、固件连发 220ms 去抖、板载键卡片常亮当前工具/面板状态 | bootstrap-tablet-sketch / map-onboard-keys / turn-radial-menu-into-style-wheel / add-pen-side-key2-tool-ring / refactor-configurable-layouts / fix-pad-undo-redo / add-pad-key-current-state |
 | [`app-lifecycle`](app-lifecycle/spec.md) | 独立 App、入口、权限、无设备回退、单实例 | bootstrap-tablet-sketch / add-mouse-input |
 | [`app-icon`](app-icon/spec.md) | 自有图标、全尺寸、可重复生成 | add-app-icon |
+| [`site-pages`](site-pages/spec.md) | 中文产品展示页、纯静态、截图画廊、输入理念、GitHub Actions 自动部署 | publish-product-pages |
 
 ## 归档记录
 
@@ -54,6 +55,7 @@
 | 2026-11-29 | `pick-element-on-style-ring` | 已归档：侧键 1 无选中时按笔尖坐标拾取图元（临时 selection + canvas 合成点击，工具恢复后写回选中 ID）；离板/UI 覆盖层仍走原提示 |
 | 2026-11-29 | `side-key-confirm-radial` | 已归档：样式环/工具环打开时侧键作为确认键执行悬停扇区（confirmRef 复用扇区点击路径），悬停空走中心逻辑、离板不响应、鼠标环笔键可确认、交叉键无动作 |
 | 2026-11-29 | `fix-pen-stroke-sampling-latency` | 已归档：状态机距离阈值单位从误标的画布 pt 改为归一化坐标，30 帧小字采样不再被吞成飞线；新增 PenStateMachineTests 固化重复帧过滤与离板收尾 |
+| 2026-11-29 | `publish-product-pages` | 已归档：中文产品展示页发布到 GitHub Pages，含动态效果、截图画廊与 Actions 自动部署 |
 
 ## 已知未解决
 
