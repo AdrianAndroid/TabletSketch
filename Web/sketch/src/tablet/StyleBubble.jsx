@@ -14,11 +14,15 @@ const COLORS = [
   { key: "#868e96", label: "灰" }
 ];
 
+// 与样式环 / 设置共用同一组六档：细/中/粗语义不变，前面补三档更细的。
+// 去掉原来的「特粗 8」以保持三处一致；粗档 4 仍是最大档。
 const STROKE_WIDTHS = [
+  { key: 0.15, label: "发丝" },
+  { key: 0.3, label: "极细" },
+  { key: 0.5, label: "超细" },
   { key: 1, label: "细" },
   { key: 2, label: "中" },
-  { key: 4, label: "粗" },
-  { key: 8, label: "特粗" }
+  { key: 4, label: "粗" }
 ];
 
 const OPACITIES = [

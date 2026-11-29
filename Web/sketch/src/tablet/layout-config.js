@@ -116,6 +116,9 @@ export const DEFAULT_VALUES = {
     { key: "transparent", label: "无", color: "transparent", patch: { backgroundColor: "transparent" } }
   ]),
   strokeWidth: [
+    { key: "0.15", label: "发丝", patch: { strokeWidth: 0.15 } },
+    { key: "0.3", label: "极细", patch: { strokeWidth: 0.3 } },
+    { key: "0.5", label: "超细", patch: { strokeWidth: 0.5 } },
     { key: "1", label: "细", patch: { strokeWidth: 1 } },
     { key: "2", label: "中", patch: { strokeWidth: 2 } },
     { key: "4", label: "粗", patch: { strokeWidth: 4 } }
@@ -275,7 +278,38 @@ export function normalizeLayout(raw) {
         values.push(value);
         if (values.length >= 24) break;
       }
-      if (values.length) base.values[category] = values;
+      if (!values.length) continue;
+
+      if (category === "strokeWidth") {
+        // 出厂三档（1/2/4，标签未改）视为默认配置自然升级到新的六档；
+        // 只要用户动过任何一项（key、宽度值或标签），就认定为自定义，保留原样并补齐缺失的新档。
+        const factoryThree = [
+          { key: "1", label: "细", width: 1 },
+          { key: "2", label: "中", width: 2 },
+          { key: "4", label: "粗", width: 4 }
+        ];
+        const isFactoryThree =
+          values.length === factoryThree.length &&
+          factoryThree.every(
+            (item, i) =>
+              values[i].key === item.key &&
+              values[i].label === item.label &&
+              values[i].patch.strokeWidth === item.width
+          );
+        if (isFactoryThree) continue; // base.values.strokeWidth 已是六档，不覆盖即可完成升级
+
+        // 自定义配置：用户项与顺序全部保留，把出厂六档中尚未包含的档位补到末尾。
+        for (const factory of base.values[category]) {
+          if (seen.has(factory.key)) continue;
+          const value = { key: factory.key, label: factory.label, patch: { ...factory.patch } };
+          if (typeof factory.color === "string") value.color = factory.color;
+          values.push(value);
+          seen.add(factory.key);
+          if (values.length >= 24) break;
+        }
+      }
+
+      base.values[category] = values;
     }
   }
 

@@ -56,6 +56,20 @@ check("板载键默认含撤销", base.surfaces.onboardKeys.ids[7], "undo");
 check("键2默认内圈工具", base.surfaces.penKey2.ids[0], "pen");
 check("样式取值默认含自定义色位", base.values.stroke.length, 6);
 
+// 笔宽六档：向更细方向扩展，原有细/中/粗语义不变。
+check(
+  "笔宽默认六档",
+  base.values.strokeWidth.map((v) => [v.key, v.label, v.patch.strokeWidth]),
+  [
+    ["0.15", "发丝", 0.15],
+    ["0.3", "极细", 0.3],
+    ["0.5", "超细", 0.5],
+    ["1", "细", 1],
+    ["2", "中", 2],
+    ["4", "粗", 4]
+  ]
+);
+
 // 未知 id / 重复 / 越界被清洗。
 const dirty = normalizeLayout({
   version: 2,
@@ -74,6 +88,34 @@ check("自定义取值保留", dirty.values.stroke[0].label, "自定义");
 
 check("非法布局回落默认", normalizeLayout({ version: 1 }), base);
 check("空 id 回落默认", normalizeLayout({ version: 2, surfaces: { rightIsland: { ids: [] } } }).surfaces.rightIsland.ids, base.surfaces.rightIsland.ids);
+
+// 出厂三档配置升级为六档；用户自定义配置保留并补齐缺失的新档。
+const factoryThree = [
+  { key: "1", label: "细", patch: { strokeWidth: 1 } },
+  { key: "2", label: "中", patch: { strokeWidth: 2 } },
+  { key: "4", label: "粗", patch: { strokeWidth: 4 } }
+];
+const upgraded = normalizeLayout({ version: 2, values: { strokeWidth: factoryThree } });
+check("出厂三档升级为六档", upgraded.values.strokeWidth, base.values.strokeWidth);
+const customWidths = [
+  { key: "1.5", label: "我的常用", patch: { strokeWidth: 1.5 } },
+  { key: "4", label: "粗", patch: { strokeWidth: 4 } }
+];
+const keptCustom = normalizeLayout({ version: 2, values: { strokeWidth: customWidths } });
+check("自定义档位与顺序保留", keptCustom.values.strokeWidth.slice(0, 2), customWidths);
+check("自定义补齐出厂缺失档", keptCustom.values.strokeWidth.slice(2).map((v) => v.key), ["0.15", "0.3", "0.5", "1", "2"]);
+check(
+  "自定义不覆盖同名 key",
+  keptCustom.values.strokeWidth.find((v) => v.key === "4").label,
+  "粗"
+);
+const otherCategoryIntact = normalizeLayout({
+  version: 2,
+  values: { strokeWidth: factoryThree, stroke: [{ key: "#abcdef", label: "自定", patch: { strokeColor: "#abcdef" } }] }
+});
+check("迁移不影响其它取值类别", otherCategoryIntact.values.stroke, [
+  { key: "#abcdef", label: "自定", patch: { strokeColor: "#abcdef" } }
+]);
 
 // 旧设置迁移。
 const store = memoryStorage();

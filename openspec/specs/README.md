@@ -4,7 +4,7 @@
 
 | 能力 | 说明 | 合并来源 |
 |---|---|---|
-| [`pen-input`](pen-input/spec.md) | 设备识别、三通道职责、三态判定、压力整形、笔画采样不得被阈值吞掉、板载 8 键（键盘接口抓取、应用接管）、映射范围、独占现状、统一虚拟笔、输入仲裁、鼠标边界、笔迹按帧合并派发 | bootstrap / seize / onboard-pad-visualizer / window-as-pad / map-onboard-keys / add-mouse-input / refactor-configurable-layouts / fix-pen-stroke-sampling-latency / smooth-pen-stroke-batching |
+| [`pen-input`](pen-input/spec.md) | 设备识别、三通道职责、三态判定、压力整形、笔画采样不得被阈值吞掉、板载 8 键（键盘接口抓取、应用接管）、映射范围、独占现状、统一虚拟笔、输入仲裁、鼠标边界、笔迹按帧合并派发、笔宽六档与配置迁移 | bootstrap / seize / onboard-pad-visualizer / window-as-pad / map-onboard-keys / add-mouse-input / refactor-configurable-layouts / fix-pen-stroke-sampling-latency / smooth-pen-stroke-batching / extend-stroke-width-tiers |
 | [`canvas-mapping`](canvas-mapping/spec.md) | 画布比例、等比映射、越界丢弃、画布锁定 | bootstrap-tablet-sketch |
 | [`pen-first-ui`](pen-first-ui/spec.md) | 窗口即板面、按键带、右侧浮岛、下拉、两级样式环、鼠标入口、工具选择持久化、输入分层与冲突裁决、输入呈现性能、笔直接拖动把手、样式环不透明、左侧样式岛、工具岛禁左、读数板固定右上、悬停即弹出取值条、取值项笔高亮、图元样式类别按 Excalidraw 截图校准、笔侧键 2 工具环、锁槽改为工具锁、五处布局可定制、统一动作执行、窗口缩放 UI 等比放大、设置面板关闭按钮可点、逐图元样式显隐、板载键卡片化显示、浮岛列数按格数全自动、设置内预览不接管输入、独占失败自动重试、动作结果必须真实、无选中时按笔尖坐标拾取图元再开样式环、笔侧键确认环悬停扇区 | bootstrap-tablet-sketch / window-as-pad / add-mouse-input / turn-radial-menu-into-style-wheel / fix-island-tool-persistence / align-pen-tool-with-mouse / clarify-pen-first-input-priority / optimize-input-render-performance / fix-island-drag-with-pen / fix-radial-opacity / add-left-style-island / fix-left-style-hover-popup / fix-value-item-pen-hover / align-style-categories-with-excalidraw / add-pen-side-key2-tool-ring / fix-tool-lock-action / refactor-configurable-layouts / adapt-ui-scale-and-shape-style-toggles / unify-onboard-keybindings / auto-island-columns / add-layout-ui-previews / grab-retry-selfheal / fix-pad-undo-redo / pick-element-on-style-ring / side-key-confirm-radial |
 | [`sketch-document`](sketch-document/spec.md) | 多画布、`.excalidraw`、自动保存、导入导出、素材库 | bootstrap-tablet-sketch |
@@ -57,6 +57,7 @@
 | 2026-11-29 | `fix-pen-stroke-sampling-latency` | 已归档：状态机距离阈值单位从误标的画布 pt 改为归一化坐标，30 帧小字采样不再被吞成飞线；新增 PenStateMachineTests 固化重复帧过滤与离板收尾 |
 | 2026-11-29 | `publish-product-pages` | 已归档：中文产品展示页发布到 GitHub Pages，含动态效果、截图画廊与 Actions 自动部署 |
 | 2026-11-29 | `smooth-pen-stroke-batching` | 已归档：笔 changed 采样按帧合并派发（rAF 批量、不丢点），began/ended 即时，缓解手写发涩 |
+| 2026-11-29 | `extend-stroke-width-tiers` | 已归档：笔宽向更细扩展到六档（发丝 0.15 / 极细 0.3 / 超细 0.5 / 细 1 / 中 2 / 粗 4），旧三档配置平滑升级、自定义档位保留 |
 
 ## 已知未解决
 

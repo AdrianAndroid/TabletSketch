@@ -915,6 +915,39 @@ const SCENARIO = String.raw`(async () => {
         colorBefore + " -> " + brW.getContext()?.style?.strokeColor);
     log("确认后样式环关闭", !$(".ts-radial"));
 
+    // 笔宽六档：样式环二级含发丝/极细/超细/细/中/粗，发丝档写入 0.15
+    penClient("hover", wx, wy); await sleep(120);
+    sideW(0); await sleep(300);
+    const widthCat = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth")
+      || $$(".ts-radial-slot").find((g) => (g.dataset.tsRadialKey || "").startsWith("strokeWidth:"));
+    if (!widthCat) {
+      // 一级类别较多时宽度可能在「更多」外环，先展开
+      const moreSlot = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "more");
+      if (moreSlot) { click(moreSlot); await sleep(260); }
+    }
+    const widthSlot = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth");
+    log("一级样式环含宽度类别", !!widthSlot, keysW().join(","));
+    if (widthSlot) {
+      click(widthSlot); await sleep(300);
+      const widthKeys = keysW().filter((k) => k && k.startsWith("strokeWidth:"));
+      log("宽度二级为六档", widthKeys.length === 6, widthKeys.join(","));
+      log(
+        "宽度含发丝/极细/超细",
+        ["0.15", "0.3", "0.5"].every((k) => widthKeys.includes("strokeWidth:" + k)),
+        widthKeys.join(",")
+      );
+      const hairline = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth:0.15");
+      if (hairline) {
+        click(hairline); await sleep(300);
+        const widthNow = brW.getContext?.()?.style?.strokeWidth;
+        log("发丝档写入 0.15", Number(widthNow) === 0.15, String(widthNow));
+      }
+    }
+    if ($(".ts-radial")) {
+      $(".ts-radial-center")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      await sleep(200);
+    }
+
     // 悬停中心 / 环外按键，等同点中心
     penClient("hover", wx, wy); await sleep(120);
     sideW(0); await sleep(300);

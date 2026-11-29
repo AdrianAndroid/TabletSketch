@@ -21,7 +21,13 @@ const BACKGROUND_OPTIONS = PALETTE.map((color) => ({
   patch: { backgroundColor: color.key }
 })).concat([{ key: "transparent", label: "无", color: "transparent", patch: { backgroundColor: "transparent" } }]);
 
+// 向更细方向扩展：发丝 / 极细 / 超细 为新增档，细/中/粗 的语义保持不变。
+// key 用字符串形式的数值，isCurrent 对 strokeWidth 走 String(raw) === key 比较，
+// 小数档位也能稳定命中。
 const WIDTH_OPTIONS = [
+  { key: "0.15", label: "发丝", patch: { strokeWidth: 0.15 } },
+  { key: "0.3", label: "极细", patch: { strokeWidth: 0.3 } },
+  { key: "0.5", label: "超细", patch: { strokeWidth: 0.5 } },
   { key: "1", label: "细", patch: { strokeWidth: 1 } },
   { key: "2", label: "中", patch: { strokeWidth: 2 } },
   { key: "4", label: "粗", patch: { strokeWidth: 4 } }
