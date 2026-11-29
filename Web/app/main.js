@@ -8,6 +8,15 @@ const { app, BrowserWindow, Menu, ipcMain, nativeTheme, dialog, shell } = requir
 const path = require("node:path");
 const fsp = require("node:fs/promises");
 const { HidBridge } = require("./hid-bridge");
+const { createBoardStore } = require("./boards");
+
+// 画布文档层：索引与每画布场景由主进程持有，两套入口共用。
+// 惰性初始化，确保 getPath 在 app ready 之后调用。
+let boardStore = null;
+function getBoards() {
+  if (!boardStore) boardStore = createBoardStore(app.getPath("userData"), sketchDir());
+  return boardStore;
+}
 
 // 开发时指向仓库里的构建产物；打包后 index.html 和本文件一起放在 Resources/app 下
 const RENDERER = (() => {
@@ -66,6 +75,27 @@ ipcMain.handle("ts:reveal-sketches", () => {
   fsp.mkdir(dir, { recursive: true }).then(() => shell.openPath(dir));
   return { ok: true, dir };
 });
+
+// ---- 多画布文档：主进程权威，renderer 两套入口共用 ----
+async function boardCall(fn, args) {
+  try {
+    const result = await fn(getBoards(), args);
+    if (win && !win.isDestroyed()) win.webContents.send("ts:boards:changed");
+    return result;
+  } catch (error) {
+    console.error("[boards]", error);
+    return { ok: false, message: error.message };
+  }
+}
+
+ipcMain.handle("ts:boards:list", () => boardCall((store) => store.list()));
+ipcMain.handle("ts:boards:init", (_event, payload) => boardCall((store, p) => store.init(p), payload));
+ipcMain.handle("ts:boards:save", (_event, payload) => boardCall((store, p) => store.save(p), payload));
+ipcMain.handle("ts:boards:create", (_event, payload) => boardCall((store, p) => store.create(p), payload));
+ipcMain.handle("ts:boards:switch", (_event, payload) => boardCall((store, p) => store.switchTo(p), payload));
+ipcMain.handle("ts:boards:rename", (_event, payload) => boardCall((store, p) => store.rename(p), payload));
+ipcMain.handle("ts:boards:delete", (_event, payload) => boardCall((store, p) => store.remove(p), payload));
+
 
 function buildMenu() {
   const template = [
@@ -223,7 +253,21 @@ app.on("window-all-closed", () => {
   app.quit();
 });
 
-app.on("before-quit", () => {
+app.on("before-quit", async (event) => {
+  // 等 renderer 把防抖中的最后一笔落盘再退出；只做一次，避免卡住退出
+  if (win && !win.isDestroyed() && !global.__tsBoardsFlushed) {
+    global.__tsBoardsFlushed = true;
+    event.preventDefault();
+    try {
+      await win.webContents.executeJavaScript("window.deckSketch?.flushScene?.()");
+    } catch {
+      /* 页面已销毁时忽略 */
+    }
+    hid?.stop();
+    hid = null;
+    app.quit();
+    return;
+  }
   hid?.stop();
   hid = null;
 });

@@ -6,12 +6,26 @@
 //
 // 结果同时打印到 stdout 和 /tmp/ts-ui-test.json。
 
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+const { createBoardStore } = require(path.join(__dirname, "../../Web/app/boards.js"));
 
 app.setPath("userData", "/tmp/ts-ui-test-profile");
 if (app.dock) app.dock.hide();
+
+// 与主进程同款画布文档层：离屏回归要覆盖真实的 IPC 落盘链路
+const boards = createBoardStore(app.getPath("userData"), path.join(app.getPath("pictures"), "TabletSketch", "Sketches"));
+const call = (fn) => async (_event, payload) => {
+  try { return await fn(payload); } catch (error) { return { ok: false, message: error.message }; }
+};
+ipcMain.handle("ts:boards:list", call(() => boards.list()));
+ipcMain.handle("ts:boards:init", call((p) => boards.init(p)));
+ipcMain.handle("ts:boards:save", call((p) => boards.save(p)));
+ipcMain.handle("ts:boards:create", call((p) => boards.create(p)));
+ipcMain.handle("ts:boards:switch", call((p) => boards.switchTo(p)));
+ipcMain.handle("ts:boards:rename", call((p) => boards.rename(p)));
+ipcMain.handle("ts:boards:delete", call((p) => boards.remove(p)));
 
 const ROOT = path.resolve(__dirname, "../..");
 const INDEX = path.join(ROOT, "Resources/Sketch/index.html");
@@ -537,9 +551,19 @@ const SCENARIO = String.raw`(async () => {
       await sleep(120);
       log("笔移开取值项清除高亮", !hoverTarget.classList.contains("is-hover"), hoverTarget.className);
 
-      // 点击第一个非当前取值，样式应改变且取值条收起。
-      const target = vals.find((v) => !v.classList.contains("is-current")) || vals[0];
+      // 点击一个与当前颜色不同的取值，样式应改变且取值条收起。
+      // （stroke 预设里「黑」可能正好等于当前色，必须挑真正不同的值）
       const strokeBefore = window.tabletSketch?.getContext?.().style?.strokeColor;
+      const target = vals.find((v) => {
+        const swatch = v.querySelector(".ts-left-style-swatch");
+        const color = swatch ? getComputedStyle(swatch).backgroundColor : "";
+        if (!color || color === "rgba(0, 0, 0, 0)") return false;
+        // 把 #1e1e1e 转成 rgb(30,30,30) 比较
+        const hex = /^#([0-9a-f]{6})$/i.exec(strokeBefore || "");
+        if (!hex) return true;
+        const rgb = "rgb(" + parseInt(hex[1].slice(0,2),16) + ", " + parseInt(hex[1].slice(2,4),16) + ", " + parseInt(hex[1].slice(4,6),16) + ")";
+        return color !== rgb;
+      }) || vals.find((v) => !v.classList.contains("is-current")) || vals[0];
       click(target);
       // 点击后立即把笔移出左岛，避免残留悬停定时器在收起后重新展开。
       window.dispatchEvent(new CustomEvent("tablet:penpos", { detail: { x: 6, y: 6, down: false } }));
@@ -547,6 +571,10 @@ const SCENARIO = String.raw`(async () => {
       const strokeAfter = window.tabletSketch?.getContext?.().style?.strokeColor;
       log("点击取值应用样式", strokeAfter !== strokeBefore, strokeBefore + " -> " + strokeAfter);
       log("点击取值后收起", !$(".ts-left-style-values"), $(".ts-left-style-values") ? "still expanded" : "collapsed");
+      // 后续样式环测试依赖初始黑，恢复原值避免测试间串味
+      if (strokeBefore && strokeAfter !== strokeBefore) {
+        window.tabletSketch.setStyle({ strokeColor: strokeBefore });
+      }
     }
   }
 
@@ -1082,6 +1110,98 @@ const SCENARIO = String.raw`(async () => {
     canvas.removeEventListener("pointerdown", onDown);
     canvas.removeEventListener("pointerup", onUp);
     brB.clearCanvas();
+    await sleep(120);
+  }
+
+  // ---------- 多画布文档：新建/切换真实改变场景，刷新后恢复 ----------
+  {
+    // 关掉上一段可能残留的浮层，并重置笔状态
+    $(".ts-scrim")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    document.dispatchEvent(new CustomEvent("ts:hid", { detail: { t: "pen", ph: "leave" } }));
+    await sleep(180);
+
+    const boardCount = async () => {
+      const list = await window.tsBoards.list();
+      return (list.boards || []).length;
+    };
+    // 先注册监听器，再主动同步一次，保证两侧入口拿到同一份列表
+    window.__tsBoardsForTest = [];
+    window.addEventListener("ts:boards:state", (e) => { window.__tsBoardsForTest = e.detail.boards; });
+    window.deckSketch?.getBoardState?.();
+    await sleep(120);
+    const nativeCount = () => (window.__tsBoardsForTest || []).length;
+    const openCanvasPanel = async () => {
+      window.dispatchEvent(new CustomEvent("tablet:demo", { detail: "canvas" }));
+      await sleep(180);
+      return !!$(".ts-panel");
+    };
+
+    // 先确保有一条真实笔迹：从当前画布加载一个带矩形的场景
+    const seedScene = {
+      type: "excalidraw", version: 2, source: "tablet-sketch",
+      elements: [{
+        id: "board-doc-rect", type: "rectangle", version: 1, versionNonce: 1, isDeleted: false,
+        x: 100, y: 100, width: 80, height: 60, angle: 0, strokeColor: "#000000",
+        backgroundColor: "transparent", fillStyle: "solid", strokeWidth: 1, strokeStyle: "solid",
+        roughness: 1, opacity: 100, groupIds: [], boundElements: [], updated: Date.now(),
+        strokeSharpness: "sharp", seed: 1
+      }],
+      appState: { viewBackgroundColor: "#f5f7fa" }, files: {}
+    };
+    window.tabletSketch.loadScene(seedScene);
+    await sleep(200);
+    const beforeSwitchElements = window.tabletSketch.getSceneElements().length;
+    const beforeSwitchCount = await boardCount();
+    log("画布文档：起始画布有笔迹", beforeSwitchElements > 0, String(beforeSwitchElements));
+
+    // 打开浮岛画布面板 → 新建画布
+    await openCanvasPanel();
+    const createBtn = $$(".ts-panel button").find((b) => (b.textContent || "").includes("新建画布"));
+    log("画布文档：找到新建按钮", !!createBtn, createBtn?.textContent || "未找到");
+    click(createBtn);
+    await sleep(400);
+    const afterCreateCount = await boardCount();
+    const afterCreateElements = window.tabletSketch.getSceneElements().length;
+    log("画布文档：新建后列表+1", afterCreateCount === beforeSwitchCount + 1,
+        beforeSwitchCount + " -> " + afterCreateCount);
+    log("画布文档：新建后场景变空", afterCreateElements === 0, String(afterCreateElements));
+    log("画布文档：两处入口列表一致", nativeCount() === afterCreateCount,
+        nativeCount() + " vs " + afterCreateCount);
+
+    // 给新画布加一条笔迹，再切回第一张
+    window.tabletSketch.loadScene({
+      ...seedScene,
+      elements: [{ ...seedScene.elements[0], id: "board-doc-second" }]
+    });
+    await sleep(180);
+    const secondElements = window.tabletSketch.getSceneElements().length;
+
+    await openCanvasPanel();
+    const boardRows = $$(".ts-board");
+    log("画布文档：画布列表行数", boardRows.length === afterCreateCount,
+        boardRows.length + " vs " + afterCreateCount);
+    click(boardRows[0]);
+    await sleep(400);
+    const backElements = window.tabletSketch.getSceneElements().length;
+    log("画布文档：切回原画布恢复笔迹", backElements === beforeSwitchElements,
+        secondElements + " -> " + backElements + " (expect " + beforeSwitchElements + ")");
+    const finalCount = await boardCount();
+    log("画布文档：切换不改变画布数", finalCount === afterCreateCount,
+        afterCreateCount + " -> " + finalCount);
+
+    // 持久化验证：从主进程文档层重新 list（跨渲染进程读取，等价于刷新后恢复）
+    const listed = await window.tsBoards.list();
+    const persistedInfo = {
+      count: (listed.boards || []).length,
+      hasActive: (listed.boards || []).some((b) => b.id === listed.activeId),
+      hasScene: typeof listed.scene === "string" && listed.scene.length > 0,
+      sceneElements: (() => { try { return JSON.parse(listed.scene).elements.length; } catch { return -1; } })()
+    };
+    log("画布文档：刷新后可恢复列表", persistedInfo.count === finalCount && persistedInfo.hasActive, JSON.stringify(persistedInfo));
+    log("画布文档：当前画布场景已落盘", persistedInfo.sceneElements === beforeSwitchElements, JSON.stringify(persistedInfo));
+
+    // 恢复干净场景，避免影响后续专项
+    window.tabletSketch.clearCanvas();
     await sleep(120);
   }
 

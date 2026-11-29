@@ -287,23 +287,24 @@ export function TabletShell({ onOpenSettings }) {
     return () => window.removeEventListener("tablet:layout", handler);
   }, []);
 
-  // 画布列表由原生侧维护；这里先读本地存储兜底
+  // 画布列表由主进程文档层（或离屏 localStorage 兜底）统一维护；
+  // 监听共享事件刷新，任一侧新建/切换后两侧一致。
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem("tablet.boards");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setBoards(parsed.boards || []);
-        setActiveBoard(parsed.active || null);
-        return;
-      }
-      // 第一次打开：先给一张默认画板，别让面板空着
-      const first = { id: "default", name: "未命名画板", elements: 0, updatedAt: Date.now() };
-      setBoards([first]);
-      setActiveBoard(first.id);
-    } catch {
-      /* 忽略损坏数据 */
-    }
+    const apply = (detail) => {
+      if (!detail || !Array.isArray(detail.boards)) return;
+      setBoards(detail.boards.map((b) => ({
+        id: b.id,
+        name: b.name,
+        elements: Number(b.elements) || 0,
+        updatedAt: Number(b.updated) || b.updatedAt || 0
+      })));
+      setActiveBoard(detail.activeId || null);
+    };
+    const onState = (event) => apply(event.detail);
+    window.addEventListener("ts:boards:state", onState);
+    // 迟到的页面挂载：主动同步一次当前画布状态
+    window.deckSketch?.getBoardState?.();
+    return () => window.removeEventListener("ts:boards:state", onState);
   }, []);
 
   /**
@@ -437,16 +438,6 @@ export function TabletShell({ onOpenSettings }) {
     window.addEventListener("tablet:mousepos", onMouse);
     return () => window.removeEventListener("tablet:mousepos", onMouse);
   }, [paintCursor]);
-
-  // 画板列表和当前选择写回本地，下次打开还是这张
-  useEffect(() => {
-    if (!boards.length) return;
-    try {
-      localStorage.setItem("tablet.boards", JSON.stringify({ boards, active: activeBoard }));
-    } catch {
-      /* 空间不足就放弃，不影响作画 */
-    }
-  }, [boards, activeBoard]);
 
   const applyTool = useCallback((name) => {
     const api = bridge();
@@ -700,15 +691,8 @@ export function TabletShell({ onOpenSettings }) {
 
   // 菜单栏的「保存画板」「打开画板…」，以及操作后的提示条
   useEffect(() => {
-    const currentName = () => {
-      try {
-        const parsed = JSON.parse(localStorage.getItem("tablet.boards") || "null");
-        const active = parsed?.boards?.find((board) => board.id === parsed.active);
-        return active?.name || "未命名画板";
-      } catch {
-        return "未命名画板";
-      }
-    };
+    const currentName = () =>
+      boards.find((board) => board.id === activeBoard)?.name || "未命名画板";
     const onSave = () => saveScene(currentName());
     const onOpen = () => openScene();
     let timer = 0;
@@ -726,7 +710,7 @@ export function TabletShell({ onOpenSettings }) {
       window.removeEventListener("ts:toast", onToast);
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [boards, activeBoard]);
 
   // 演示入口：主进程在全自动验收时用它逐个打开面板
   useEffect(() => {
@@ -865,18 +849,11 @@ export function TabletShell({ onOpenSettings }) {
           boards={boards}
           active={activeBoard}
           onSelect={(id) => {
-            setActiveBoard(id);
+            window.deckSketch?.requestSwitchBoard?.(id);
             setOpenPanel(null);
           }}
           onCreate={() => {
-            const next = {
-              id: `board-${Date.now().toString(36)}`,
-              name: `画布 ${boards.length + 1}`,
-              elements: 0,
-              updated: Date.now()
-            };
-            setBoards((current) => [...current, next]);
-            setActiveBoard(next.id);
+            window.deckSketch?.requestCreateBoard?.();
             setOpenPanel(null);
           }}
         />

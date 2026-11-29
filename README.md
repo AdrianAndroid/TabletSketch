@@ -180,7 +180,7 @@ openspec/changes/archive/YYYY-MM-DD-<change-id>/
 openspec/specs/<capability>/spec.md
 ```
 
-已归档 45 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
+已归档 46 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
 
 ## 已知限制
 

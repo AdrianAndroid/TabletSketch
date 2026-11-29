@@ -27,6 +27,23 @@ contextBridge.exposeInMainWorld("tsSystem", {
   openInputMonitoring: () => ipcRenderer.send("ts:open-input-monitoring")
 });
 
+// 多画布文档：主进程是索引与场景的唯一权威，浮岛面板与原生按钮共用这套通道。
+// 返回 Promise，调用方必须 await 成功后再切换 UI。
+contextBridge.exposeInMainWorld("tsBoards", {
+  list: () => ipcRenderer.invoke("ts:boards:list"),
+  init: (payload) => ipcRenderer.invoke("ts:boards:init", payload),
+  save: (payload) => ipcRenderer.invoke("ts:boards:save", payload),
+  create: (payload) => ipcRenderer.invoke("ts:boards:create", payload),
+  switch: (payload) => ipcRenderer.invoke("ts:boards:switch", payload),
+  rename: (payload) => ipcRenderer.invoke("ts:boards:rename", payload),
+  delete: (payload) => ipcRenderer.invoke("ts:boards:delete", payload),
+  onChange: (handler) => {
+    const listener = () => handler();
+    ipcRenderer.on("ts:boards:changed", listener);
+    return () => ipcRenderer.removeListener("ts:boards:changed", listener);
+  }
+});
+
 function emit(type, detail) {
   document.dispatchEvent(new CustomEvent(type, { detail }));
 }
