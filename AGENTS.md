@@ -32,7 +32,8 @@
 4. 涉及能力行为变化时，在 `specs/<capability>/spec.md` 写 delta；归档后同步到 `openspec/specs/<capability>/spec.md`。
 5. 完成后归档到 `openspec/changes/archive/YYYY-MM-DD-<change-id>/`，不能长期留在活动变更目录。
 6. 提交说明必须引用 `change-id`。
-7. 当前首个变更：`bootstrap-tablet-sketch`；后续变更必须建立在它之上。
+7. 每次归档提交后必须立刻 `git push origin main`——归档、提交、上传是一次收尾动作，不能停在本地提交。
+8. 当前首个变更：`bootstrap-tablet-sketch`；后续变更必须建立在它之上。
 
 ### 不需要建变更的情况
 
@@ -111,6 +112,7 @@ TabletSketch 是独立项目，默认不修改 `MacAppControlDeck`。
 - [ ] 相关测试通过
 - [ ] 资源/许可已更新
 - [ ] 提交说明引用 `change-id`
+- [ ] 已 push 到 `origin/main`，`git status` 与远端一致
 - [ ] 没有为其他设备做多余适配
 
 ## R9. 只服务 XP-Pen Deco 640 一台设备
