@@ -27,7 +27,14 @@ import {
  */
 
 const GROUPS = [
-  { id: "app", title: "应用", items: [{ id: "general", label: "通用", icon: "menu" }] },
+  {
+    id: "app",
+    title: "应用",
+    items: [
+      { id: "general", label: "通用", icon: "menu" },
+      { id: "appearance", label: "外观", icon: "style" }
+    ]
+  },
   {
     id: "draw",
     title: "绘图",
@@ -548,6 +555,19 @@ export function SettingsWindow({ onClose, onClearCanvas }) {
   const [page, setPage] = useState("general");
   const [penSettings, setPenSettings] = useState(loadPenSettings);
   const [state, setState] = useState({ tool: "selection", toolLocked: false, panel: null });
+  const [themeMode, setThemeMode] = useState(() => {
+    try {
+      const value = localStorage.getItem("tablet.theme.mode");
+      return value === "light" || value === "dark" ? value : "system";
+    } catch {
+      return "system";
+    }
+  });
+
+  const changeThemeMode = (mode) => {
+    setThemeMode(mode);
+    window.dispatchEvent(new CustomEvent("tablet:set-theme", { detail: mode }));
+  };
 
   useEffect(() => {
     const refresh = () => {
@@ -639,6 +659,26 @@ export function SettingsWindow({ onClose, onClearCanvas }) {
           <Section title="交互" icon="hand" note="浮层打开期间笔不会画到画布上。">
             <Field label="落笔时浮岛淡出" hint="透明度降到设定值，笔靠近即恢复。">
               <Toggle value={penSettings.fadeOnTouch} onChange={(v) => patchPen({ fadeOnTouch: v })} />
+            </Field>
+          </Section>
+        </>
+      );
+    }
+
+    if (page === "appearance") {
+      return (
+        <>
+          <Section title="主题" icon="style" note="改动立即生效，按本机保存；跟随系统会随 macOS 外观自动切换。">
+            <Field label="外观模式">
+              <Segments
+                options={[
+                  { key: "system", label: "跟随系统" },
+                  { key: "light", label: "浅色" },
+                  { key: "dark", label: "深色" }
+                ]}
+                value={themeMode}
+                onChange={changeThemeMode}
+              />
             </Field>
           </Section>
         </>

@@ -843,6 +843,28 @@ const SCENARIO = String.raw`(async () => {
     log("设置已移除手动列数选项", !allLabels.includes("列数") && !allLabels.includes("单列") && !allLabels.includes("双列"),
         allLabels.slice(0, 120));
   }
+
+  // 设置 → 应用 → 外观：浅色 / 深色 / 跟随系统
+  const appearanceNav = $$(".ts-nav-item").find((n) => n.textContent.includes("外观"));
+  log("设置含外观页", !!appearanceNav, appearanceNav?.textContent || "missing");
+  if (appearanceNav) {
+    click(appearanceNav);
+    await sleep(180);
+    const segment = (label) => $$(".ts-segment").find((b) => b.textContent.trim() === label);
+    const bodyBg = () => getComputedStyle(document.body).backgroundColor;
+    click(segment("浅色"));
+    await sleep(220);
+    log("设置切浅色即时生效", bodyBg() === "rgb(255, 255, 255)" && localStorage.getItem("tablet.theme.mode") === "light",
+        bodyBg() + " / " + localStorage.getItem("tablet.theme.mode"));
+    click(segment("深色"));
+    await sleep(220);
+    log("设置切深色即时生效", bodyBg() === "rgb(18, 18, 18)" && localStorage.getItem("tablet.theme.mode") === "dark",
+        bodyBg() + " / " + localStorage.getItem("tablet.theme.mode"));
+    click(segment("跟随系统"));
+    await sleep(220);
+    log("可恢复跟随系统", localStorage.getItem("tablet.theme.mode") === "system",
+        localStorage.getItem("tablet.theme.mode"));
+  }
   click($(".ts-settings-head .ts-panel-close"));
   await sleep(120);
   log("列数测试后设置窗已关闭", !$(".ts-settings"), $(".ts-settings") ? "still open" : "closed");

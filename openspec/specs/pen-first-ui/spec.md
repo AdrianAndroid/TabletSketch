@@ -960,29 +960,38 @@ TabletSketch SHALL 在手写板模式下把窗口做成「一块板子」，而�
 
 ### Requirement: 跟随系统深浅色
 
-应用 SHALL 跟随系统外观，界面各层不得出现「暗 chrome + 亮板面」的割裂配色。
+应用 SHALL 提供 跟随系统 / 浅色 / 深色 三种外观模式，默认跟随系统，手动选择 MUST 能覆盖系统外观。
+
+#### Scenario: 外观设置入口
+
+- **WHEN** 用户打开 设置 → 应用 → 外观
+- **THEN** MUST 看到三个选项：跟随系统 / 浅色 / 深色
+- **AND** 当前模式 MUST 高亮
+
+#### Scenario: 立即生效与持久化
+
+- **WHEN** 用户选择浅色或深色
+- **THEN** 界面 MUST 立即切换，无需重启
+- **AND** 选择 MUST 保存到 `localStorage["tablet.theme.mode"]`
+- **AND** 重启后 MUST 保持该选择
+
+#### Scenario: 覆盖系统外观
+
+- **WHEN** 系统是深色而用户选择浅色（或反之）
+- **THEN** 界面 MUST 按用户选择显示
+- **AND** `html[data-theme]` MUST 与生效主题一致
+
+#### Scenario: 跟随系统
+
+- **WHEN** 用户选择跟随系统并在系统里切换外观
+- **THEN** 界面 MUST 实时跟随
 
 #### Scenario: 深色系统下的板面
 
-- **WHEN** 系统外观为深色
+- **WHEN** 生效主题为深色
 - **THEN** 页面、按键带、手写区、键卡、浮岛、面板、读数板 MUST 全部为深色表面
 - **AND** 画布 MUST 以 Excalidraw 深色主题渲染
-- **AND** 文字与图标 MUST 在深色表面可读
-
-#### Scenario: 实时切换
-
-- **WHEN** 用户在应用运行时切换系统外观
-- **THEN** 界面 MUST 立即跟随，无需重启
-
-#### Scenario: 浅色不受影响
-
-- **WHEN** 系统外观为浅色
-- **THEN** 配色 MUST 与既有浅色版本一致
-
-#### Scenario: 画布底色语义
-
-- **WHEN** 深色主题生效
-- **THEN** `viewBackgroundColor` MUST 保持浅色值，由 Excalidraw 的深色滤镜负责显示反转
+- **AND** `viewBackgroundColor` MUST 保持浅色值，由 Excalidraw 的深色滤镜负责显示反转
 
 ### Requirement: 出厂布局顺序
 

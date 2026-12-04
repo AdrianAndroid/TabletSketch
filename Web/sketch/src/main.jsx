@@ -679,17 +679,58 @@ const systemTheme = () =>
   typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches
     ? "dark"
     : "light";
-let currentTheme = systemTheme();
+
+// 外观设置：system / light / dark，存 localStorage；设置窗通过 tablet:set-theme 下发改动。
+const THEME_MODE_KEY = "tablet.theme.mode";
+export function readThemeMode() {
+  try {
+    const value = localStorage.getItem(THEME_MODE_KEY);
+    return value === "light" || value === "dark" ? value : "system";
+  } catch {
+    return "system";
+  }
+}
+const resolveTheme = (mode) => (mode === "system" ? systemTheme() : mode);
+let currentTheme = resolveTheme(readThemeMode());
 
 function App() {
   const [boardState, setBoardState] = useState(boardUI);
   const [switching, setSwitching] = useState(false);
-  const [theme, setTheme] = useState(systemTheme);
+  const [themeMode, setThemeMode] = useState(readThemeMode);
+  const [theme, setTheme] = useState(() => resolveTheme(readThemeMode()));
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  const applyThemeMode = (mode) => {
+    const normalized = mode === "light" || mode === "dark" ? mode : "system";
+    try {
+      localStorage.setItem(THEME_MODE_KEY, normalized);
+    } catch {
+      /* 隐私模式写不进去时至少本次生效 */
+    }
+    const next = resolveTheme(normalized);
+    currentTheme = next;
+    setThemeMode(normalized);
+    setTheme(next);
+    if (typeof document !== "undefined") document.documentElement.dataset.theme = next;
+    excalidrawAPI?.updateScene?.({
+      appState: { theme: next, viewBackgroundColor: CANVAS_BG }
+    });
+  };
+
+  useEffect(() => {
+    const onThemeRequest = (event) => applyThemeMode(event.detail);
+    window.addEventListener("tablet:set-theme", onThemeRequest);
+    return () => window.removeEventListener("tablet:set-theme", onThemeRequest);
+  }, [themeMode]);
 
   useEffect(() => {
     const media = window.matchMedia?.("(prefers-color-scheme: dark)");
     if (!media) return;
     const sync = () => {
+      if (readThemeMode() !== "system") return;
       const next = media.matches ? "dark" : "light";
       currentTheme = next;
       setTheme(next);
