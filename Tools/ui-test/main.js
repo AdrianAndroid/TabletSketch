@@ -915,6 +915,46 @@ const SCENARIO = String.raw`(async () => {
     await sleep(450);
     log("离板后不自动选中", br.getContext?.()?.selectedCount === 0, String(br.getContext?.()?.selectedCount));
     log("离板后保持原提示", ($(".ts-toast")?.textContent || "").includes("先选中图形"), $(".ts-toast")?.textContent || "");
+
+    // 已有选中时，也要改选指针下的另一个图元
+    br.loadScene({ elements: [] });
+    br.setTool("freedraw");
+    await sleep(160);
+    const strokeAt = async (y) => {
+      penClient("began", px - 120, y);
+      await sleep(50);
+      for (let i = 1; i <= 6; i++) {
+        penClient("changed", px - 120 + i * 40, y);
+        await sleep(35);
+      }
+      penClient("ended", px + 120, y);
+      await sleep(220);
+    };
+    const y1 = py - 140;
+    const y2 = py + 140;
+    await strokeAt(y1);
+    const id1 = br.getSceneElements()[0]?.id;
+    await strokeAt(y2);
+    const id2 = br.getSceneElements()[1]?.id;
+    penClient("hover", px, y1);
+    await sleep(160);
+    sideKey1();
+    await sleep(650);
+    const picked1 = br.getSelectedIds?.() || [];
+    closeRadial();
+    await sleep(200);
+    penClient("hover", px, y2);
+    await sleep(160);
+    sideKey1();
+    await sleep(650);
+    const picked2 = br.getSelectedIds?.() || [];
+    closeRadial();
+    await sleep(200);
+    log(
+      "已选中时改选指针下图元",
+      !!picked1[0] && !!picked2[0] && picked1[0] !== picked2[0] && picked1[0] === id1 && picked2[0] === id2,
+      String(picked1[0]) + " -> " + String(picked2[0]) + " (expect " + String(id1) + " -> " + String(id2) + ")"
+    );
   }
 
   // 侧键确认环悬停扇区：键1样式环 / 键2工具环

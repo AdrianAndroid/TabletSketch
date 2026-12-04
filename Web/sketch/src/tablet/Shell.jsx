@@ -509,24 +509,17 @@ export function TabletShell({ onOpenSettings }) {
       // 笔画进行中：忽略，不打断当前笔
       if (api.isStrokeActive?.()) return;
       const point = source === "mouse" ? mouseRef.current : penRef.current;
-      let context = api.getContext?.();
-      if (!context) return;
-      if (!context.selectedCount) {
-        // 笔已离板时按最后落点拾取没有意义，直接走原提示。鼠标入口不受此限制。
-        if (source === "pen" && !penPresentRef.current) {
-          showToast("先选中图形");
-          return;
-        }
-        const picked = await api.pickAtPoint?.(point.x, point.y);
-        if (!picked) {
-          showToast("先选中图形");
-          return;
-        }
-        context = api.getContext?.();
-        if (!context?.selectedCount) {
-          showToast("先选中图形");
-          return;
-        }
+      // 每次开环都按「当前指针位置」重新拾取：在有选中的情况下，把笔/鼠标移到
+      // 另一个图元上按侧键 1 / 右键，应该改选笔下的图元，而不是沿用上一次选中。
+      // 指针下没有图元时 pickAtPoint 会恢复原选区，仍在原图元上继续调样式。
+      const canPick = source === "mouse" || penPresentRef.current;
+      if (canPick) {
+        await api.pickAtPoint?.(point.x, point.y);
+      }
+      const context = api.getContext?.();
+      if (!context?.selectedCount) {
+        showToast("指针下没有图形，先选中图形");
+        return;
       }
       if (context.allLocked) {
         showToast("元素已锁定");

@@ -596,6 +596,10 @@ function installTabletSketch(excalidrawApi) {
     getToolLocked() {
       return !!api.getAppState().activeTool?.locked;
     },
+    getSelectedIds() {
+      const selected = api.getAppState().selectedElementIds || {};
+      return Object.keys(selected).filter((id) => selected[id]);
+    },
     hasSelection() {
       const selected = api.getAppState().selectedElementIds || {};
       return Object.keys(selected).some((id) => selected[id]);
@@ -620,27 +624,47 @@ function installTabletSketch(excalidrawApi) {
       if (!top || isChrome(top)) return false;
 
       const previousTool = api.getAppState().activeTool;
+      const previousSelected = Object.fromEntries(
+        Object.entries(api.getAppState().selectedElementIds || {}).filter(([, on]) => on)
+      );
       const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      // 开环是高频交互，不能固定 sleep 几百毫秒：改为轮询到状态就绪就继续。
+      const until = async (predicate, timeout = 200) => {
+        const started = performance.now();
+        while (performance.now() - started < timeout) {
+          if (predicate()) return true;
+          await wait(8);
+        }
+        return false;
+      };
       let pickedIds = null;
       try {
         api.setActiveTool({ type: "selection" });
-        await wait(120);
+        await until(() => (api.getAppState().activeTool?.type || "") === "selection");
         target.dispatchEvent(makePointerEvent("pointerdown", x, y, 0.5));
-        await wait(60);
+        await until(
+          () => Object.keys(api.getAppState().selectedElementIds || {}).some((id) => id)
+        );
         target.dispatchEvent(makePointerEvent("pointerup", x, y, 0));
-        await wait(120);
+        await wait(16);
         const selected = api.getAppState().selectedElementIds || {};
         pickedIds = Object.fromEntries(Object.entries(selected).filter(([, on]) => on));
       } finally {
         if (previousTool) api.setActiveTool(previousTool);
-        await wait(60);
+        await until(
+          () => (api.getAppState().activeTool?.type || "") === (previousTool?.type || "selection"),
+          120
+        );
       }
-      // 切回原工具时 Excalidraw 会清空选区，必须把命中的 ID 写回去。
-      if (pickedIds && Object.keys(pickedIds).length) {
-        api.updateScene({ appState: { selectedElementIds: pickedIds } });
-        await wait(60);
+      const hit = !!pickedIds && Object.keys(pickedIds).length > 0;
+      // 切回原工具时 Excalidraw 会清空选区：命中就写回命中的 ID，
+      // 没命中就把调用前的选区恢复，避免「点空白顺手清掉原本选中」。
+      const restored = hit ? pickedIds : previousSelected;
+      if (Object.keys(restored).length || Object.keys(previousSelected).length) {
+        api.updateScene({ appState: { selectedElementIds: restored } });
+        await wait(16);
       }
-      return !!pickedIds && Object.keys(pickedIds).length > 0;
+      return hit;
     },
 
     // ---- 场景 ----
