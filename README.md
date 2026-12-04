@@ -18,7 +18,7 @@
 |---|---|
 | 笔悬停圆圈跟随 | ✅ 悬停 14pt 空心环，落笔收成 8pt 实心 |
 | 轻触出墨 | ✅ 压力下限 0.35，不需要使劲压 |
-| 压感控制粗细 | ✅ 0–16383 级压力，整形后映射到线宽；默认超细，笔画与图形同宽 |
+| 压感控制粗细 | ✅ 0–16383 级压力，整形后映射到线宽；默认中档，笔画与图形同宽 |
 | 笔迹限制在手写区 | ✅ 坐标只映射到 `.ts-stage`，手指不会画出界 |
 | 板载 8 键识别 | ✅ 按键带上对应位置亮起 |
 | 笔侧键 2 个 | ✅ 侧键 1 呼出两级样式环，侧键 2 弹样式气泡 |
@@ -181,7 +181,7 @@ openspec/changes/archive/YYYY-MM-DD-<change-id>/
 openspec/specs/<capability>/spec.md
 ```
 
-已归档 54 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
+已归档 55 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
 
 ## 已知限制
 

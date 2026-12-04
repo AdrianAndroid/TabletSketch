@@ -18,8 +18,8 @@ export const STROKE_WIDTH_TIERS = [
   { value: 7.72, label: "最粗" }
 ];
 
-/** 新启动默认线宽：超细。 */
-export const DEFAULT_STROKE_WIDTH = 0.56;
+/** 新启动默认线宽：中。 */
+export const DEFAULT_STROKE_WIDTH = 2.08;
 
 /** 数值 → 稳定的键（0.15 / 4 这种，去掉多余小数）。 */
 export function strokeWidthKey(value) {
