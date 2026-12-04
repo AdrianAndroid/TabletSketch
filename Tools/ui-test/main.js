@@ -58,6 +58,11 @@ const SCENARIO = String.raw`(async () => {
   const topAt = (x, y) => document.elementFromPoint(x, y);
   const inClosest = (x, y, sel) => !!topAt(x, y)?.closest?.(sel);
   const cell = (i) => $$(".ts-cell")[i];
+  // 浮岛顺序用户可自定义，回归一律按动作 id 找格子，不写死下标
+  const currentLayout = () =>
+    window.__tsLayout || JSON.parse(localStorage.getItem("tablet.layout.v2") || "{}");
+  const islandIds = () => currentLayout()?.surfaces?.rightIsland?.ids || [];
+  const cellFor = (id) => cell(islandIds().indexOf(id));
   const panelTitle = () => $(".ts-panel-title")?.textContent?.trim() || null;
   const click = (el) => el?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
   const closePanel = () => click($(".ts-panel-close"));
@@ -86,7 +91,8 @@ const SCENARIO = String.raw`(async () => {
   const island = $(".ts-island");
   log("浮岛存在", !!island);
   const cells = $$(".ts-cell");
-  log("浮岛格数 16（15 格 + 更多）", cells.length === 16, cells.length);
+  log("浮岛格数 = 配置项 + 更多", cells.length === islandIds().length + 1,
+      cells.length + " vs " + islandIds().length + "+1");
   const grip = $(".ts-island-grip");
   const gr = grip ? grip.getBoundingClientRect() : null;
   log("拖动手柄可命中（≥12px 高）", !!gr && gr.height >= 12 && gr.width >= 12, gr ? Math.round(gr.width) + "x" + Math.round(gr.height) : "missing");
@@ -158,7 +164,7 @@ const SCENARIO = String.raw`(async () => {
         Math.round((rr.top + rr.bottom) / 2) + " vs " + Math.round(window.innerHeight / 2));
 
     // 非选择工具下，笔必须能直接拖动把手（把手本身就是拖动入口）
-    click(cell(4));
+    click(cellFor("eraser"));
     await sleep(120);
     const toolBeforeDrag = window.tabletSketch?.getTool?.();
     g = center($(".ts-island-grip"));
@@ -198,7 +204,7 @@ const SCENARIO = String.raw`(async () => {
 
   // ---------- 面板遮挡 ----------
   closePanel();
-  click(cell(0));
+  click(cellFor("menu"));
   await sleep(160);
   log("点「菜单」打开面板", panelTitle() === "菜单", panelTitle());
   const panel = $(".ts-panel");
@@ -269,13 +275,13 @@ const SCENARIO = String.raw`(async () => {
 
   // ---------- 每个工具格 ----------
   const toolCases = [
-    [3, "freedraw", "笔"], [4, "eraser", "擦"], [5, "hand", "手"],
-    [6, "selection", "选"], [7, "rectangle", "矩"], [8, "ellipse", "椭"],
-    [9, "arrow", "箭"], [10, "text", "字"], [11, "diamond", "菱"],
-    [12, "line", "线"], [13, "image", "图"]
+    ["pen", "freedraw", "笔"], ["eraser", "eraser", "擦"], ["hand", "hand", "手"],
+    ["select", "selection", "选"], ["rectangle", "rectangle", "矩"], ["ellipse", "ellipse", "椭"],
+    ["arrow", "arrow", "箭"], ["text", "text", "字"], ["diamond", "diamond", "菱"],
+    ["line", "line", "线"], ["image", "image", "图"]
   ];
-  for (const [index, tool, label] of toolCases) {
-    const c = cell(index);
+  for (const [id, tool, label] of toolCases) {
+    const c = cellFor(id);
     if (!c) { log("工具 " + label, false, "格子不存在"); continue; }
     const r = center(c);
     const hit = topAt(r.x, r.y);
@@ -299,11 +305,11 @@ const SCENARIO = String.raw`(async () => {
   };
   const penClickCell = (el) => { penAt(el, "began"); penAt(el, "ended"); };
 
-  click(cell(6));
+  click(cellFor("select"));
   await sleep(120);
   log("笔测试前置：选工具已生效", window.tabletSketch?.getTool?.() === "selection", window.tabletSketch?.getTool?.());
 
-  penClickCell(cell(4));
+  penClickCell(cellFor("eraser"));
   await sleep(150);
   log("笔点浮岛工具格生效", window.tabletSketch?.getTool?.() === "eraser", window.tabletSketch?.getTool?.());
   await sleep(200);
@@ -315,7 +321,7 @@ const SCENARIO = String.raw`(async () => {
     log("画布空白落点未被 UI 遮挡", !probe?.closest?.("[data-ts-ui]"), probe?.className || probe?.tagName || "null");
 
     // 选矩形后用笔落画布：began 阶段工具不应被改写成画笔
-    click(cell(7));
+    click(cellFor("rectangle"));
     await sleep(120);
     penAt(null, "began", 0.45, 0.55);
     await sleep(30);
@@ -325,7 +331,7 @@ const SCENARIO = String.raw`(async () => {
     log("笔落画布不改写工具", penToolOnBegan === "rectangle", "began=" + penToolOnBegan);
 
     // 鼠标走同样流程，对比 began 阶段是否一致
-    click(cell(7));
+    click(cellFor("rectangle"));
     await sleep(120);
     const mx = s.left + s.width * 0.55;
     const my = s.top + s.height * 0.55;
@@ -344,12 +350,12 @@ const SCENARIO = String.raw`(async () => {
 
   // ---------- 面板：画布 / 素材 ----------
   closePanel();
-  click(cell(1));
+  click(cellFor("canvas"));
   await sleep(140);
   log("点「画布」打开面板", (panelTitle() || "").startsWith("画布"), panelTitle());
   closePanel();
 
-  click(cell(2));
+  click(cellFor("library"));
   await sleep(400);
   log("点「素材」打开面板", (panelTitle() || "").startsWith("素材"), panelTitle());
 
@@ -405,7 +411,7 @@ const SCENARIO = String.raw`(async () => {
   await sleep(180);
   log("清空选中", (window.tabletSketch?.getContext?.().selectedCount || 0) === 0,
       window.tabletSketch?.getContext?.().selectedCount);
-  click(cell(15));
+  click($(".ts-cell--more"));
   await sleep(160);
   log("点「更多」打开面板", panelTitle() === "更多", panelTitle());
   const moreRows = $$(".ts-panel .ts-row").map((r) => ({
@@ -429,12 +435,12 @@ const SCENARIO = String.raw`(async () => {
   log("鼠标带动同一个指示器", mouseTransform.includes("500") && mouseTransform.includes("600"), mouseTransform || "missing");
   log("没有鼠标专属小点", !$(".ts-mouse-dot"), $(".ts-mouse-dot") ? "still present" : "removed");
 
-  click(cell(7));
+  click(cellFor("rectangle"));
   await sleep(250);
   log("矩形工具显示十字", !!$(".ts-pen-cursor.is-cross"), $(".ts-pen-cursor")?.className || "missing");
   log("系统光标未被隐藏", getComputedStyle(document.body).cursor !== "none", getComputedStyle(document.body).cursor);
 
-  click(cell(6));
+  click(cellFor("select"));
   await sleep(250);
   log("选择工具回到圆环", !$(".ts-pen-cursor.is-cross"), $(".ts-pen-cursor")?.className || "missing");
 
@@ -476,9 +482,9 @@ const SCENARIO = String.raw`(async () => {
   }
 
   // ---------- 锁槽：工具锁而非元素锁 ----------
-  const getLockCell = () => cell(14);
+  const getLockCell = () => cellFor("lock");
   const lockCell = getLockCell();
-  log("浮岛第15格为锁槽", !!lockCell && lockCell.title.includes("锁"), lockCell?.title || "missing");
+  log("浮岛锁槽存在", !!lockCell && lockCell.title.includes("锁"), lockCell?.title || "missing");
   if (lockCell) {
     const beforeAllLocked = window.tabletSketch?.getContext?.().allLocked;
     click(lockCell);
@@ -502,7 +508,7 @@ const SCENARIO = String.raw`(async () => {
 
   // 造一个矩形并选中，等 400ms 轮询刷新左岛上下文
   const beforeRect = window.tabletSketch?.getSceneElements?.().length || 0;
-  click(cell(7)); // 矩形
+  click(cellFor("rectangle")); // 矩形
   await sleep(100);
   const rs = $(".ts-stage")?.getBoundingClientRect();
   if (rs) {
@@ -843,7 +849,7 @@ const SCENARIO = String.raw`(async () => {
 
   // 板载键常亮态跟随当前工具（与右浮岛同语义）
   const bandOn = () => $$(".ts-band-key").map((el) => el.classList.contains("is-on"));
-  const padIds = () => JSON.parse(localStorage.getItem("tablet.layout.v2") || "{}")?.surfaces?.onboardKeys?.ids || [];
+  const padIds = () => currentLayout()?.surfaces?.onboardKeys?.ids || [];
   const penIndex = padIds().indexOf("pen");
   const eraserIndex = padIds().indexOf("eraser");
   log("出厂顺序：自由书写在 7、橡皮在 8", penIndex === 6 && eraserIndex === 7, padIds().join(","));

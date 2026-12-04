@@ -84,6 +84,29 @@ export const SURFACE_IDS = Object.keys(SURFACE_RULES);
  * 板载 8 键出厂顺序（唯一来源）：选择 / 矩形 / 菱形 / 椭圆 / 箭头 / 线条 / 自由书写 / 橡皮。
  * PadBand 的兜底、设置页「恢复板载键默认」、配置迁移都从这里取。
  */
+/**
+ * 右侧浮岛出厂顺序（唯一来源），由用户真机手动排序后定稿。
+ * 菜单 / 画布 / 素材 / 手 / 锁 / 图 / 撤销 / 选 / 矩 / 菱 / 椭 / 箭 / 线 / 字 / 自由书写 / 橡皮
+ */
+export const DEFAULT_RIGHT_ISLAND_IDS = [
+  "menu",
+  "canvas",
+  "library",
+  "hand",
+  "lock",
+  "image",
+  "undo",
+  "select",
+  "rectangle",
+  "diamond",
+  "ellipse",
+  "arrow",
+  "line",
+  "text",
+  "pen",
+  "eraser"
+];
+
 export const DEFAULT_ONBOARD_KEYS = [
   "select",
   "rectangle",
@@ -190,12 +213,9 @@ export function defaultLayout() {
         limit: 8
       },
       rightIsland: {
-        ids: [
-          "menu", "canvas", "library", "pen", "eraser", "hand", "select", "rectangle",
-          "ellipse", "arrow", "text", "diamond", "line", "image", "lock"
-        ],
+        ids: [...DEFAULT_RIGHT_ISLAND_IDS],
         columns: 2,
-        limit: 15
+        limit: DEFAULT_RIGHT_ISLAND_IDS.length
       },
       penKey1: {
         ids: ["stroke", "background", "strokeWidth", "strokeStyle", "roughness", "roundness", "opacity"],
@@ -246,7 +266,24 @@ export function normalizeLayout(raw) {
   if (!raw || typeof raw !== "object" || raw.version !== 2) return base;
 
   const sourceSurfaces = raw.surfaces && typeof raw.surfaces === "object" ? raw.surfaces : {};
-  // 旧出厂顺序（笔/橡皮/手/选/矩/椭/箭/撤销）自动升级；用户改过的顺序保留。
+  // 右浮岛旧出厂顺序自动升级；用户改过的顺序保留。
+  const legacyRightIsland = [
+    "menu", "canvas", "library", "pen", "eraser", "hand", "select", "rectangle",
+    "ellipse", "arrow", "text", "diamond", "line", "image", "lock"
+  ];
+  const incomingRight = sourceSurfaces.rightIsland?.ids;
+  if (
+    Array.isArray(incomingRight) &&
+    incomingRight.length === legacyRightIsland.length &&
+    legacyRightIsland.every((id, i) => incomingRight[i] === id)
+  ) {
+    sourceSurfaces.rightIsland = {
+      ...sourceSurfaces.rightIsland,
+      ids: [...DEFAULT_RIGHT_ISLAND_IDS]
+    };
+  }
+
+  // 旧板载键出厂顺序（笔/擦/手/选/矩/椭/箭/撤销）自动升级；用户改过的顺序保留。
   const legacyOnboard = ["pen", "eraser", "hand", "select", "rectangle", "ellipse", "arrow", "undo"];
   const incomingOnboard = sourceSurfaces.onboardKeys?.ids;
   if (

@@ -225,6 +225,11 @@ export function TabletShell({ onOpenSettings }) {
     return () => clearInterval(timer);
   }, []);
 
+  // 布局在页面上的只读快照：离屏回归与排错需要读取当前各面顺序
+  useEffect(() => {
+    window.__tsLayout = layout;
+  }, [layout]);
+
   // HID 状态、板载键、侧键
   useEffect(() => {
     const onStatus = (event) => setHidStatus(event.detail);
