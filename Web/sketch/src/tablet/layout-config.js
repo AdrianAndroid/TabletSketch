@@ -80,6 +80,21 @@ export const SURFACE_RULES = {
 
 export const SURFACE_IDS = Object.keys(SURFACE_RULES);
 
+/**
+ * 板载 8 键出厂顺序（唯一来源）：选择 / 矩形 / 菱形 / 椭圆 / 箭头 / 线条 / 自由书写 / 橡皮。
+ * PadBand 的兜底、设置页「恢复板载键默认」、配置迁移都从这里取。
+ */
+export const DEFAULT_ONBOARD_KEYS = [
+  "select",
+  "rectangle",
+  "diamond",
+  "ellipse",
+  "arrow",
+  "line",
+  "pen",
+  "eraser"
+];
+
 /** 默认样式取值：与 style-wheel 的 v1 预设一致，作为可编辑配置的出厂值。 */
 const PALETTE = [
   { key: "#1e1e1e", label: "黑" },
@@ -193,7 +208,7 @@ export function defaultLayout() {
         outer: 8
       },
       onboardKeys: {
-        ids: ["pen", "eraser", "hand", "select", "rectangle", "ellipse", "arrow", "undo"]
+        ids: [...DEFAULT_ONBOARD_KEYS]
       }
     },
     values: JSON.parse(JSON.stringify(DEFAULT_VALUES)),
@@ -231,6 +246,16 @@ export function normalizeLayout(raw) {
   if (!raw || typeof raw !== "object" || raw.version !== 2) return base;
 
   const sourceSurfaces = raw.surfaces && typeof raw.surfaces === "object" ? raw.surfaces : {};
+  // 旧出厂顺序（笔/橡皮/手/选/矩/椭/箭/撤销）自动升级；用户改过的顺序保留。
+  const legacyOnboard = ["pen", "eraser", "hand", "select", "rectangle", "ellipse", "arrow", "undo"];
+  const incomingOnboard = sourceSurfaces.onboardKeys?.ids;
+  if (
+    Array.isArray(incomingOnboard) &&
+    incomingOnboard.length === legacyOnboard.length &&
+    legacyOnboard.every((id, i) => incomingOnboard[i] === id)
+  ) {
+    sourceSurfaces.onboardKeys = { ...sourceSurfaces.onboardKeys, ids: [...DEFAULT_ONBOARD_KEYS] };
+  }
   for (const id of SURFACE_IDS) {
     const rules = SURFACE_RULES[id];
     const incoming = sourceSurfaces[id];

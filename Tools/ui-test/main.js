@@ -843,14 +843,18 @@ const SCENARIO = String.raw`(async () => {
 
   // 板载键常亮态跟随当前工具（与右浮岛同语义）
   const bandOn = () => $$(".ts-band-key").map((el) => el.classList.contains("is-on"));
+  const padIds = () => JSON.parse(localStorage.getItem("tablet.layout.v2") || "{}")?.surfaces?.onboardKeys?.ids || [];
+  const penIndex = padIds().indexOf("pen");
+  const eraserIndex = padIds().indexOf("eraser");
+  log("出厂顺序：自由书写在 7、橡皮在 8", penIndex === 6 && eraserIndex === 7, padIds().join(","));
   window.tabletSketch?.setTool?.("freedraw");
   await sleep(520);
   let onFlags = bandOn();
-  log("板载键画笔格常亮", onFlags[0] === true, JSON.stringify(onFlags));
+  log("板载键画笔格常亮", onFlags[penIndex] === true, JSON.stringify(onFlags));
   window.tabletSketch?.setTool?.("eraser");
   await sleep(520);
   onFlags = bandOn();
-  log("切到橡皮后仅橡皮格常亮", onFlags[1] === true && onFlags[0] === false, JSON.stringify(onFlags));
+  log("切到橡皮后仅橡皮格常亮", onFlags[eraserIndex] === true && onFlags[penIndex] === false, JSON.stringify(onFlags));
 
   // 侧键 1 样式环：无选中时按笔尖坐标拾取图元
   const pickCanvas = document.querySelector("canvas.excalidraw__canvas.interactive") || document.querySelector("canvas.excalidraw__canvas");

@@ -122,10 +122,10 @@ const SCENES = [
     code: String.raw`
       await reset();
       await sampleInk();
-      // 画笔为当前工具 => 板载键 1 常亮；再按下画笔键 1 触发瞬时高亮
+      // 画笔为当前工具 => 板载键 7（自由书写）常亮；再按下该键触发瞬时高亮
       br.setTool("freedraw");
       await sleep(140);
-      keys("aux", [0]);
+      keys("aux", [6]);
       await sleep(70);
     `
   },

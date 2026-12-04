@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Icons } from "./icons";
-import { ACTION_LIBRARY } from "./layout-config.js";
+import { ACTION_LIBRARY, DEFAULT_ONBOARD_KEYS } from "./layout-config.js";
 
 // 8 键等距平分整条按键带：中心在 6.25% / 18.75% / … / 93.75%。
 const KEY_CENTER = Array.from({ length: 8 }, (_, i) => (i + 0.5) / 8);
 
-const DEFAULT_BINDINGS = ["pen", "eraser", "hand", "select", "rectangle", "ellipse", "arrow", "undo"];
+// 兜底顺序与设置里的出厂顺序同源
+const DEFAULT_BINDINGS = DEFAULT_ONBOARD_KEYS;
 
 function KeyIcon({ id }) {
   const def = ACTION_LIBRARY[id];

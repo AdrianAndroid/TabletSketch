@@ -48,8 +48,8 @@
 
 | 常亮与按下反馈 |
 |---|
-| ![板载键 1 画笔常亮，按下时瞬时高亮](Docs/images/features/03-pad-band.png) |
-| 按键带常驻显示 1–8；当前工具对应的键实色常亮，按下那一刻整卡再亮一层。右侧浮岛的画笔格同步常亮。 |
+| ![板载键 7 自由书写常亮，按下时瞬时高亮](Docs/images/features/03-pad-band.png) |
+| 按键带常驻显示 1–8：选择 / 矩形 / 菱形 / 椭圆 / 箭头 / 线条 / 自由书写 / 橡皮；当前工具对应的键实色常亮，按下那一刻整卡再亮一层。 |
 
 ### 样式环（笔侧键 1）
 
@@ -181,7 +181,7 @@ openspec/changes/archive/YYYY-MM-DD-<change-id>/
 openspec/specs/<capability>/spec.md
 ```
 
-已归档 56 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
+已归档 57 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
 
 ## 已知限制
 
