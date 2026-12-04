@@ -1,4 +1,5 @@
 import { STROKE_WIDTH_TIERS, strokeWidthKey } from "./stroke-widths.js";
+import { Icons } from "./icons.jsx";
 
 export const PALETTE = [
   { key: "#1e1e1e", label: "黑" },
@@ -27,6 +28,7 @@ const BACKGROUND_OPTIONS = PALETTE.map((color) => ({
 const WIDTH_OPTIONS = STROKE_WIDTH_TIERS.map((tier) => ({
   key: strokeWidthKey(tier.value),
   label: tier.label,
+  icon: `width:${strokeWidthKey(tier.value)}`,
   patch: { strokeWidth: tier.value }
 }));
 
@@ -37,9 +39,9 @@ const STROKE_STYLE_OPTIONS = [
 ];
 
 const ROUGHNESS_OPTIONS = [
-  { key: "0", label: "平滑", patch: { roughness: 0 } },
-  { key: "1", label: "手绘", patch: { roughness: 1 } },
-  { key: "2", label: "粗糙", patch: { roughness: 2 } }
+  { key: "0", label: "平滑", icon: "roughness:0", patch: { roughness: 0 } },
+  { key: "1", label: "手绘", icon: "roughness:1", patch: { roughness: 1 } },
+  { key: "2", label: "粗糙", icon: "roughness:2", patch: { roughness: 2 } }
 ];
 
 const ROUNDNESS_OPTIONS = [
@@ -80,10 +82,10 @@ const FONT_OPTIONS = [
 ];
 
 const FONT_SIZE_OPTIONS = [
-  { key: "16", label: "S", patch: { fontSize: 16 } },
-  { key: "20", label: "M", patch: { fontSize: 20 } },
-  { key: "28", label: "L", patch: { fontSize: 28 } },
-  { key: "36", label: "XL", patch: { fontSize: 36 } }
+  { key: "16", label: "S", icon: "fontSize:16", patch: { fontSize: 16 } },
+  { key: "20", label: "M", icon: "fontSize:20", patch: { fontSize: 20 } },
+  { key: "28", label: "L", icon: "fontSize:28", patch: { fontSize: 28 } },
+  { key: "36", label: "XL", icon: "fontSize:36", patch: { fontSize: 36 } }
 ];
 
 const ALIGN_OPTIONS = [
@@ -95,6 +97,7 @@ const ALIGN_OPTIONS = [
 const OPACITY_OPTIONS = [100, 90, 80, 70, 50, 30, 20, 10].map((value) => ({
   key: String(value),
   label: String(value),
+  icon: `opacity:${value}`,
   patch: { opacity: value }
 }));
 
@@ -283,6 +286,26 @@ function categorySlot(key, context, layout) {
   };
 }
 
+/**
+ * 二级取值的图标：同一类别的每一档必须有可区分的图标，不能全用类别图标。
+ * 档位来自设置里的自定义取值，所以这里按「类别 + key」动态映射，
+ * 而不是依赖出厂选项自带的 icon 字段。
+ */
+function optionIcon(category, option) {
+  const dynamic =
+    category === "strokeWidth"
+      ? `width:${option.key}`
+      : category === "opacity"
+        ? `opacity:${option.key}`
+        : category === "fontSize"
+          ? `fontSize:${option.key}`
+          : category === "roughness"
+            ? `roughness:${option.key}`
+            : null;
+  if (dynamic && Icons[dynamic]) return dynamic;
+  return option.icon || CATEGORIES[category].icon;
+}
+
 function valueSlot(category, option, context, layout) {
   const def = CATEGORIES[category];
   const current = isCurrent(category, option, context);
@@ -290,7 +313,7 @@ function valueSlot(category, option, context, layout) {
   return {
     key: `${category}:${option.key}`,
     label: option.label,
-    icon: option.icon || def.icon,
+    icon: optionIcon(category, option),
     color: option.color,
     kind: "value",
     patch: option.patch,

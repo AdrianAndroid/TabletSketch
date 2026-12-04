@@ -196,3 +196,69 @@ export const Icons = {
     </Svg>
   )
 };
+
+// ---------------------------------------------------------------- 档位图标
+//
+// 样式环二级里同一类别的每一档必须有可区分的图标，否则笔尖只能靠悬停提示
+// 认档位。下面按档位值生成一组参数化图标，数值由 stroke-widths / 选项自身决定。
+
+import { STROKE_WIDTH_TIERS, strokeWidthKey } from "./stroke-widths.js";
+
+for (const tier of STROKE_WIDTH_TIERS) {
+  // 线宽：单条横线，粗细按档位等比映射到 1.1–6.4，肉眼看得出每跳一档
+  const thickness = 1.1 + 5.3 * Math.pow(tier.value / 7.72, 0.55);
+  Icons[`width:${strokeWidthKey(tier.value)}`] = () => (
+    <Svg>
+      <path d="M3 10h14" strokeWidth={thickness.toFixed(2)} />
+    </Svg>
+  );
+}
+
+for (const value of [100, 90, 80, 70, 50, 30, 20, 10]) {
+  // 透明度：同一个圆，填充浓度随百分比递减
+  Icons[`opacity:${value}`] = () => (
+    <Svg>
+      <circle cx="10" cy="10" r="6.6" />
+      <circle
+        cx="10"
+        cy="10"
+        r="6.6"
+        fill="currentColor"
+        stroke="none"
+        fillOpacity={(value / 100).toFixed(2)}
+      />
+    </Svg>
+  );
+}
+
+for (const [key, size] of [["16", 11], ["20", 13.5], ["28", 16], ["36", 18.5]]) {
+  // 字号：同一枚 A，字号逐档变大
+  Icons[`fontSize:${key}`] = () => (
+    <svg {...base} aria-hidden="true">
+      <text
+        x="10"
+        y="16"
+        textAnchor="middle"
+        fontSize={size}
+        fontWeight="600"
+        fill="currentColor"
+        stroke="none"
+      >
+        A
+      </text>
+    </svg>
+  );
+}
+
+const ROUGHNESS_PATHS = {
+  "0": "M3 10h14",
+  "1": "M3 12c3-6 5 4 8-3s3.5 2 6-2",
+  "2": "M2.5 12c2-7 3.6 5 5.2-3s2.6 6 4.2-1s3.2 4 4.6-4"
+};
+for (const [key, path] of Object.entries(ROUGHNESS_PATHS)) {
+  Icons[`roughness:${key}`] = () => (
+    <Svg>
+      <path d={path} />
+    </Svg>
+  );
+}

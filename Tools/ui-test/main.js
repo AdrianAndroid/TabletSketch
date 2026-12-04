@@ -1020,6 +1020,12 @@ const SCENARIO = String.raw`(async () => {
         ["0.15", "0.29", "0.56", "7.72"].every((k) => widthKeys.includes("strokeWidth:" + k)),
         widthKeys.join(",")
       );
+      const widthSvg = $$(".ts-radial-slot svg").map((svg) => svg.innerHTML.trim());
+      log(
+        "宽度七档图标互不相同",
+        widthSvg.length === 7 && new Set(widthSvg).size === 7,
+        widthSvg.length + " / " + new Set(widthSvg).size + " unique"
+      );
       const hairline = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth:0.15");
       if (hairline) {
         click(hairline); await sleep(300);
