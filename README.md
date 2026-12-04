@@ -26,7 +26,7 @@
 | 压感 / 倾斜读数 | ✅ 右上角实时显示原始压力与倾角 |
 | 窗口即板面 | ✅ 上按键带 64pt + 下手写区，比例按真机 |
 | 样式环 / 浮岛 / 素材库 | ✅ 两级同心环调样式，不依赖 Excalidraw 原生 chrome |
-| 画板存取 | ✅ `.excalidraw` 文件，⌘S 静默保存 |
+| 画板存取 | ✅ `.excalidraw` 文件，⌘S 静默保存；多画布切换/改名/删除在浮岛「画布」面板 |
 | 状态栏图标 | ✅ 常驻菜单栏，左键开画板、右键菜单、关窗驻留 |
 
 ## 功能截图
@@ -181,7 +181,7 @@ openspec/changes/archive/YYYY-MM-DD-<change-id>/
 openspec/specs/<capability>/spec.md
 ```
 
-已归档 47 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
+已归档 48 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
 
 ## 已知限制
 

@@ -92,7 +92,50 @@ export function MenuPanel({ side, onClose, onSettings, boardName }) {
 
 // ---------------------------------------------------------------- 画布
 
+function relativeBoardTime(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return "";
+  const seconds = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return "刚刚";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} 分钟前`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} 小时前`;
+  return `${date.getMonth() + 1} 月 ${date.getDate()} 日`;
+}
+
+// 画布切换的唯一入口：切换、重命名、删除、新建都在这里。
+// 左上角曾经有一套重复的切换胶囊（BoardSwitcher），已并入本面板。
 export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate }) {
+  const [renaming, setRenaming] = useState(null);
+  const [confirming, setConfirming] = useState(null);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    if (!renaming) return;
+    requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+  }, [renaming]);
+
+  const startRename = (board) => {
+    setConfirming(null);
+    setRenaming({ id: board.id, title: board.name });
+  };
+
+  const commitRename = (event) => {
+    event?.preventDefault();
+    if (!renaming) return;
+    const title = String(renaming.title || "").trim();
+    if (!title) {
+      window.dispatchEvent(new CustomEvent("ts:toast", { detail: "画布名称不能为空" }));
+      return;
+    }
+    window.deckSketch?.requestRenameBoard?.(renaming.id, title);
+    setRenaming(null);
+  };
+
   return (
     <Panel
       title={`画布 · ${boards.length}`}
@@ -108,22 +151,94 @@ export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate 
       {boards.length === 0 ? (
         <div className="ts-empty">还没有其他画布</div>
       ) : (
-        boards.map((board) => (
-          <button
-            key={board.id}
-            type="button"
-            className={`ts-board${board.id === active ? " is-on" : ""}`}
-            onClick={() => onSelect(board.id)}
-          >
-            <span className="ts-board-main">
-              <span className="ts-board-name">{board.name}</span>
-              <span className="ts-board-meta">
-                {board.elements ? `${board.elements} 个元素` : "空白"}
+        boards.map((board) => {
+          const isActive = board.id === active;
+          if (renaming?.id === board.id) {
+            return (
+              <form
+                key={board.id}
+                className="ts-board-rename"
+                onSubmit={commitRename}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <input
+                  ref={inputRef}
+                  value={renaming.title}
+                  maxLength={40}
+                  onChange={(event) => setRenaming({ ...renaming, title: event.target.value })}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      setRenaming(null);
+                    }
+                  }}
+                />
+                <button type="submit" className="ts-btn is-primary">
+                  保存
+                </button>
+                <button type="button" className="ts-btn" onClick={() => setRenaming(null)}>
+                  取消
+                </button>
+              </form>
+            );
+          }
+          if (confirming === board.id) {
+            return (
+              <div key={board.id} className="ts-board-confirm">
+                <span>删除「{board.name}」？</span>
+                <div className="ts-board-confirm-actions">
+                  <button type="button" className="ts-btn" onClick={() => setConfirming(null)}>
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    className="ts-btn is-danger"
+                    onClick={() => {
+                      setConfirming(null);
+                      window.deckSketch?.requestDeleteBoard?.(board.id);
+                    }}
+                  >
+                    删除
+                  </button>
+                </div>
+              </div>
+            );
+          }
+          const meta = [board.elements ? `${board.elements} 个元素` : "空白"];
+          const relative = relativeBoardTime(board.updatedAt);
+          if (relative) meta.push(relative);
+          return (
+            <div key={board.id} className={`ts-board-row${isActive ? " is-on" : ""}`}>
+              <button
+                type="button"
+                className={`ts-board${isActive ? " is-on" : ""}`}
+                onClick={() => onSelect(board.id)}
+              >
+                <span className="ts-board-main">
+                  <span className="ts-board-name">{board.name}</span>
+                  <span className="ts-board-meta">{meta.join(" · ")}</span>
+                </span>
+                {isActive ? <Icons.check /> : null}
+              </button>
+              <span className="ts-board-actions">
+                <button type="button" title="重命名画布" onClick={() => startRename(board)}>
+                  <Icons.pen />
+                </button>
+                <button
+                  type="button"
+                  title="删除画布"
+                  className="is-danger"
+                  onClick={() => {
+                    setRenaming(null);
+                    setConfirming(board.id);
+                  }}
+                >
+                  <Icons.trash />
+                </button>
               </span>
-            </span>
-            {board.id === active ? <Icons.check /> : null}
-          </button>
-        ))
+            </div>
+          );
+        })
       )}
     </Panel>
   );

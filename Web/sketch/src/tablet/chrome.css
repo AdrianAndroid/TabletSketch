@@ -613,6 +613,80 @@ body.tablet-mode {
   color: var(--ts-accent);
 }
 
+/* 画布行：切换主按钮 + 行内重命名 / 删除 */
+.ts-board-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ts-board-row .ts-board {
+  flex: 1;
+  min-width: 0;
+}
+
+.ts-board-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ts-board-actions button {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: #8a9099;
+}
+
+.ts-board-actions button:hover {
+  background: rgba(19, 20, 23, 0.07);
+  color: #131417;
+}
+
+.ts-board-actions button.is-danger:hover {
+  background: rgba(224, 49, 49, 0.12);
+  color: var(--ts-danger);
+}
+
+.ts-board-actions svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ts-board-rename {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.ts-board-rename input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(19, 20, 23, 0.14);
+  background: #fff;
+}
+
+.ts-board-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(224, 49, 49, 0.07);
+  font-size: 12px;
+}
+
+.ts-board-confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
 /* 素材 */
 .ts-lib-list {
   display: flex;
