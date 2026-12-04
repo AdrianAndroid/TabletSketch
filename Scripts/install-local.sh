@@ -34,5 +34,6 @@ if printf '%s' "$DR" | grep -q 'cdhash' && ! printf '%s' "$DR" | grep -Eq 'certi
 fi
 
 echo "启动…"
-open "$DEST"
+# -g：后台打开，不激活应用、不抢当前前台应用的键盘焦点（见 background-launch-on-restart）
+open -g "$DEST"
 echo "完成：$DEST"

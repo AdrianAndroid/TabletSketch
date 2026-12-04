@@ -1,6 +1,6 @@
 # app-lifecycle · 稳定规格
 
-> 合并自 `bootstrap-tablet-sketch` → `add-status-bar-icon` → `launch-without-focus`。冲突处以后写的为准。
+> 合并自 `bootstrap-tablet-sketch` → `add-status-bar-icon` → `launch-without-focus` → `background-launch-on-restart`。冲突处以后写的为准。
 
 ## Purpose
 
@@ -92,18 +92,24 @@ TabletSketch SHALL 作为独立 macOS 应用运行，不依赖 MacAppControlDeck
 
 ### Requirement: 启动不抢焦点
 
-应用 SHALL 在自动启动时让位给当前前台应用，只在用户主动点入口时才激活自身。
+应用 SHALL 在自动启动与重启时让位给当前前台应用，只在用户主动点入口时才激活自身。
 
 #### Scenario: 启动不抢焦点
 
-- **WHEN** 应用启动或重启时用户正在使用别的应用
+- **WHEN** 应用由脚本或自动流程启动（`open -g`）且用户正在使用别的应用
 - **THEN** 画板窗口 MUST 出现
 - **AND** MUST NOT 抢占键盘焦点
 - **AND** MUST NOT 改变当前前台应用
 
+#### Scenario: 窗口不抢焦点
+
+- **WHEN** 应用以任何方式被拉起
+- **THEN** 窗口 MUST 以 `showInactive()` 显示
+- **AND** MUST NOT 主动 `focus()`
+
 #### Scenario: 显式入口仍抢焦点
 
-- **WHEN** 用户点击状态栏图标、点击 Dock 图标或在 `Command+Tab` 中选回应用
+- **WHEN** 用户点击状态栏图标、点击 Dock 图标、双击应用或从 `Command+Tab` 选回
 - **THEN** 应用 MUST 正常激活并聚焦画板窗口
 
 ### Requirement: 模式与无设备回退
