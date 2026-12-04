@@ -9,6 +9,7 @@
 
 import { restoreElements } from "@excalidraw/excalidraw";
 import { installMouseInput } from "./tablet/mouse-input.js";
+import { DEFAULT_STROKE_WIDTH } from "./tablet/stroke-widths.js";
 
 const NATIVE_HANDLER = "tabletSketch";
 
@@ -32,12 +33,15 @@ const TOOL_TYPES = new Set([
 
 let api = null;
 
-// 自由笔的线宽在 Excalidraw 里是「轮廓尺寸」，渲染时会再乘 4.25 并受压力调节，
-// 与图形的 strokeWidth 不是同一量纲。界面里的档位（0.15…4）按图形语义统一，
-// 存到 freedraw 元素时除以这个系数，两类图元看上去才一样粗。系数取自
-// vendor/excalidraw/renderer/renderElement.ts 的 `size: strokeWidth * 4.25`。
-const FREEDRAW_STROKE_FACTOR = 4.25;
-const DEFAULT_WIDTH_TIER = 0.5; // 超细
+// 自由笔的线宽在 Excalidraw 里是「轮廓尺寸」：renderer 会乘 4.25，perfect-freehand
+// 再按压力把半径压成 `2 × size × sin(π/2 × (0.2 + 0.6p))`。所以同一 strokeWidth
+// 下自由笔比图形粗 1.5–2 倍，且随压力浮动。
+//
+// 取「正常书写压力」（整形后 p≈0.8）作为对齐点：此时
+// `2 × 4.25 × sin(π/2 × 0.68) ≈ 7.4`，于是 freedraw 存 tier ÷ 7.4 后与图形同宽；
+// 轻压更细、重压更粗，压力仍然是自然的手感来源。
+const FREEDRAW_STROKE_FACTOR = 7.4;
+const DEFAULT_WIDTH_TIER = DEFAULT_STROKE_WIDTH; // 超细，档位见 tablet/stroke-widths.js
 
 /** 界面档位 → 元素实际 strokeWidth。 */
 function elementWidthForTool(tier, toolType) {

@@ -13,6 +13,7 @@ import libraryBundle from "./libraries.generated.json";
 import { installTabletSketch } from "./tablet-sketch.js";
 import { TabletShell } from "./tablet/Shell.jsx";
 import { boardClient, boardsChangedEvent, toNativeBoards } from "./tablet/board-client.js";
+import { DEFAULT_STROKE_WIDTH } from "./tablet/stroke-widths.js";
 
 const MESSAGE_HANDLER = "deckSketch";
 
@@ -732,8 +733,8 @@ function App() {
           appState: {
             viewBackgroundColor: "#f5f7fa",
             currentItemFontFamily: 1,
-            // 默认线宽：超细（0.5）。画笔由 tablet-sketch.js 换算成 freedraw 量纲。
-            currentItemStrokeWidth: 0.5
+            // 默认线宽：超细。画笔由 tablet-sketch.js 换算成 freedraw 量纲。
+            currentItemStrokeWidth: DEFAULT_STROKE_WIDTH
           }
         }}
         excalidrawAPI={(api) => {

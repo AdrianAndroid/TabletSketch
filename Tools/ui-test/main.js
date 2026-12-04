@@ -977,14 +977,14 @@ const SCENARIO = String.raw`(async () => {
       log("宽度二级为六档", widthKeys.length === 6, widthKeys.join(","));
       log(
         "宽度含发丝/极细/超细",
-        ["0.15", "0.3", "0.5"].every((k) => widthKeys.includes("strokeWidth:" + k)),
+        ["0.15", "0.29", "0.56"].every((k) => widthKeys.includes("strokeWidth:" + k)),
         widthKeys.join(",")
       );
       const hairline = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth:0.15");
       if (hairline) {
         click(hairline); await sleep(300);
         const widthNow = brW.getContext?.()?.style?.strokeWidth;
-        log("发丝档写入 0.15", Number(widthNow) === 0.15, String(widthNow));
+        log("发丝档写入 0.15", Math.abs(Number(widthNow) - 0.15) < 0.005, String(widthNow));
       }
     }
     if ($(".ts-radial")) {

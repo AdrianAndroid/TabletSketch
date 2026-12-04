@@ -84,6 +84,8 @@ const PREP = String.raw`
     br.clearSelection();
     br.clearCanvas();
     br.setTool("freedraw");
+    // 每个场景都从默认超细开始，避免上一个场景的粗档串到下一张图
+    br.setStyle({ strokeWidth: 0.56 });
     status("ready", "手写板已连接");
     await sleep(220);
   };

@@ -1,3 +1,5 @@
+import { STROKE_WIDTH_TIERS, strokeWidthKey } from "./stroke-widths.js";
+
 export const PALETTE = [
   { key: "#1e1e1e", label: "黑" },
   { key: "#e03131", label: "红" },
@@ -21,17 +23,12 @@ const BACKGROUND_OPTIONS = PALETTE.map((color) => ({
   patch: { backgroundColor: color.key }
 })).concat([{ key: "transparent", label: "无", color: "transparent", patch: { backgroundColor: "transparent" } }]);
 
-// 向更细方向扩展：发丝 / 极细 / 超细 为新增档，细/中/粗 的语义保持不变。
-// key 用字符串形式的数值，isCurrent 对 strokeWidth 走 String(raw) === key 比较，
-// 小数档位也能稳定命中。
-const WIDTH_OPTIONS = [
-  { key: "0.15", label: "发丝", patch: { strokeWidth: 0.15 } },
-  { key: "0.3", label: "极细", patch: { strokeWidth: 0.3 } },
-  { key: "0.5", label: "超细", patch: { strokeWidth: 0.5 } },
-  { key: "1", label: "细", patch: { strokeWidth: 1 } },
-  { key: "2", label: "中", patch: { strokeWidth: 2 } },
-  { key: "4", label: "粗", patch: { strokeWidth: 4 } }
-];
+// 线宽档位统一从 stroke-widths.js 取（六档等比，0.15 → 4）。
+const WIDTH_OPTIONS = STROKE_WIDTH_TIERS.map((tier) => ({
+  key: strokeWidthKey(tier.value),
+  label: tier.label,
+  patch: { strokeWidth: tier.value }
+}));
 
 const STROKE_STYLE_OPTIONS = [
   { key: "solid", label: "实线", patch: { strokeStyle: "solid" } },
@@ -201,7 +198,11 @@ function isCurrent(key, option, context) {
   if (key === "startArrow" || key === "endArrow") {
     return (raw ?? "none") === option.key;
   }
-  if (key === "strokeWidth" || key === "roughness" || key === "fontFamily" || key === "fontSize" || key === "opacity") {
+  if (key === "strokeWidth") {
+    // 浮点换算（tier ÷ 4.25 × 4.25）会有尾差，按容差命中
+    return Math.abs(Number(raw) - Number(option.key)) < 0.005;
+  }
+  if (key === "roughness" || key === "fontFamily" || key === "fontSize" || key === "opacity") {
     return String(raw) === option.key;
   }
   // 自定义取值：patch 内容可能与预设 key 不同，按 patch 字段逐一比对。

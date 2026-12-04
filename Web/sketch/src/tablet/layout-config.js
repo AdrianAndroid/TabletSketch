@@ -2,6 +2,7 @@
 // 纯数据与存储逻辑，不依赖 React；Node 回归可直接 import。
 
 import { TYPE_CATEGORIES, CATEGORY_ORDER } from "./style-wheel.js";
+import { STROKE_WIDTH_TIERS, strokeWidthKey } from "./stroke-widths.js";
 
 export const LAYOUT_KEY = "tablet.layout.v2";
 export const PROFILES_KEY = "tablet.profiles.v1";
@@ -115,14 +116,11 @@ export const DEFAULT_VALUES = {
   background: PALETTE.map((c) => ({ key: c.key, label: c.label, color: c.key, patch: { backgroundColor: c.key } })).concat([
     { key: "transparent", label: "无", color: "transparent", patch: { backgroundColor: "transparent" } }
   ]),
-  strokeWidth: [
-    { key: "0.15", label: "发丝", patch: { strokeWidth: 0.15 } },
-    { key: "0.3", label: "极细", patch: { strokeWidth: 0.3 } },
-    { key: "0.5", label: "超细", patch: { strokeWidth: 0.5 } },
-    { key: "1", label: "细", patch: { strokeWidth: 1 } },
-    { key: "2", label: "中", patch: { strokeWidth: 2 } },
-    { key: "4", label: "粗", patch: { strokeWidth: 4 } }
-  ],
+  strokeWidth: STROKE_WIDTH_TIERS.map((tier) => ({
+    key: strokeWidthKey(tier.value),
+    label: tier.label,
+    patch: { strokeWidth: tier.value }
+  })),
   strokeStyle: [
     { key: "solid", label: "实线", patch: { strokeStyle: "solid" } },
     { key: "dashed", label: "虚线", patch: { strokeStyle: "dashed" } },
@@ -281,22 +279,33 @@ export function normalizeLayout(raw) {
       if (!values.length) continue;
 
       if (category === "strokeWidth") {
-        // 出厂三档（1/2/4，标签未改）视为默认配置自然升级到新的六档；
-        // 只要用户动过任何一项（key、宽度值或标签），就认定为自定义，保留原样并补齐缺失的新档。
-        const factoryThree = [
-          { key: "1", label: "细", width: 1 },
-          { key: "2", label: "中", width: 2 },
-          { key: "4", label: "粗", width: 4 }
+        // 历史出厂档位（三档 1/2/4 或旧六档 0.15/0.3/0.5/1/2/4）视为默认配置，
+        // 直接采用新的等比六档；只要用户改过任何一项（数值或标签），就认定为自定义。
+        const legacySets = [
+          [
+            { key: "1", width: 1 },
+            { key: "2", width: 2 },
+            { key: "4", width: 4 }
+          ],
+          [
+            { key: "0.15", width: 0.15 },
+            { key: "0.3", width: 0.3 },
+            { key: "0.5", width: 0.5 },
+            { key: "1", width: 1 },
+            { key: "2", width: 2 },
+            { key: "4", width: 4 }
+          ]
         ];
-        const isFactoryThree =
-          values.length === factoryThree.length &&
-          factoryThree.every(
-            (item, i) =>
-              values[i].key === item.key &&
-              values[i].label === item.label &&
-              values[i].patch.strokeWidth === item.width
-          );
-        if (isFactoryThree) continue; // base.values.strokeWidth 已是六档，不覆盖即可完成升级
+        const isLegacyFactory = legacySets.some(
+          (set) =>
+            values.length === set.length &&
+            set.every(
+              (item, i) =>
+                values[i].key === item.key &&
+                values[i].patch.strokeWidth === item.width
+            )
+        );
+        if (isLegacyFactory) continue; // base.values.strokeWidth 已是新六档，不覆盖即可完成升级
 
         // 自定义配置：用户项与顺序全部保留，把出厂六档中尚未包含的档位补到末尾。
         for (const factory of base.values[category]) {
