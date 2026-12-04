@@ -23,7 +23,7 @@ const BACKGROUND_OPTIONS = PALETTE.map((color) => ({
   patch: { backgroundColor: color.key }
 })).concat([{ key: "transparent", label: "无", color: "transparent", patch: { backgroundColor: "transparent" } }]);
 
-// 线宽档位统一从 stroke-widths.js 取（六档等比，0.15 → 4）。
+// 线宽档位统一从 stroke-widths.js 取（七档等比，0.15 → 7.72）。
 const WIDTH_OPTIONS = STROKE_WIDTH_TIERS.map((tier) => ({
   key: strokeWidthKey(tier.value),
   label: tier.label,

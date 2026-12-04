@@ -279,8 +279,8 @@ export function normalizeLayout(raw) {
       if (!values.length) continue;
 
       if (category === "strokeWidth") {
-        // 历史出厂档位（三档 1/2/4 或旧六档 0.15/0.3/0.5/1/2/4）视为默认配置，
-        // 直接采用新的等比六档；只要用户改过任何一项（数值或标签），就认定为自定义。
+        // 历史出厂档位（三档 1/2/4、旧六档 0.15/0.3/0.5/1/2/4、六档 0.15/0.29/0.56/1.08/2.08/4）
+        // 视为默认配置，直接采用新的等比七档；只要用户改过任何一项（数值或标签），就认定为自定义。
         const legacySets = [
           [
             { key: "1", width: 1 },
@@ -294,6 +294,14 @@ export function normalizeLayout(raw) {
             { key: "1", width: 1 },
             { key: "2", width: 2 },
             { key: "4", width: 4 }
+          ],
+          [
+            { key: "0.15", width: 0.15 },
+            { key: "0.29", width: 0.29 },
+            { key: "0.56", width: 0.56 },
+            { key: "1.08", width: 1.08 },
+            { key: "2.08", width: 2.08 },
+            { key: "4", width: 4 }
           ]
         ];
         const isLegacyFactory = legacySets.some(
@@ -305,9 +313,9 @@ export function normalizeLayout(raw) {
                 values[i].patch.strokeWidth === item.width
             )
         );
-        if (isLegacyFactory) continue; // base.values.strokeWidth 已是新六档，不覆盖即可完成升级
+        if (isLegacyFactory) continue; // base.values.strokeWidth 已是新七档，不覆盖即可完成升级
 
-        // 自定义配置：用户项与顺序全部保留，把出厂六档中尚未包含的档位补到末尾。
+        // 自定义配置：用户项与顺序全部保留，把出厂七档中尚未包含的档位补到末尾。
         for (const factory of base.values[category]) {
           if (seen.has(factory.key)) continue;
           const value = { key: factory.key, label: factory.label, patch: { ...factory.patch } };

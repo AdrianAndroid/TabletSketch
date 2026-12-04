@@ -999,7 +999,7 @@ const SCENARIO = String.raw`(async () => {
         colorBefore + " -> " + brW.getContext()?.style?.strokeColor);
     log("确认后样式环关闭", !$(".ts-radial"));
 
-    // 笔宽六档：样式环二级含发丝/极细/超细/细/中/粗，发丝档写入 0.15
+    // 笔宽七档：样式环二级含发丝/极细/超细/细/中/粗/最粗，发丝档写入 0.15
     penClient("hover", wx, wy); await sleep(120);
     sideW(0); await sleep(300);
     const widthCat = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth")
@@ -1014,10 +1014,10 @@ const SCENARIO = String.raw`(async () => {
     if (widthSlot) {
       click(widthSlot); await sleep(300);
       const widthKeys = keysW().filter((k) => k && k.startsWith("strokeWidth:"));
-      log("宽度二级为六档", widthKeys.length === 6, widthKeys.join(","));
+      log("宽度二级为七档", widthKeys.length === 7, widthKeys.join(","));
       log(
         "宽度含发丝/极细/超细",
-        ["0.15", "0.29", "0.56"].every((k) => widthKeys.includes("strokeWidth:" + k)),
+        ["0.15", "0.29", "0.56", "7.72"].every((k) => widthKeys.includes("strokeWidth:" + k)),
         widthKeys.join(",")
       );
       const hairline = $$(".ts-radial-slot").find((g) => g.dataset.tsRadialKey === "strokeWidth:0.15");

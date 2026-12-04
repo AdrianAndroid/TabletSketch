@@ -1042,7 +1042,7 @@ body.tablet-mode {
 .ts-bubble-options {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   flex: 1;
   overflow: hidden;
 }
@@ -1080,9 +1080,9 @@ body.tablet-mode {
 }
 
 .ts-chip {
-  min-width: 32px;
+  min-width: 30px;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 6px;
   border-radius: 7px;
   background: rgba(19, 20, 23, 0.05);
   font-size: 11px;
