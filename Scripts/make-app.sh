@@ -30,6 +30,8 @@ mkdir -p "$RES/bin"
 cp "$ROOT/Web/app/main.js" "$ROOT/Web/app/preload.js" "$ROOT/Web/app/hid-bridge.js" "$ROOT/Web/app/boards.js" "$RES/"
 cp "$ROOT/Web/app/package.json" "$RES/"
 cp -R "$ROOT/Resources/Sketch" "$RES/sketch"
+# 菜单栏模板图标：由 Tools/make-tray-icon.swift 生成，禁止手改 PNG
+cp -R "$ROOT/Web/app/tray" "$RES/tray"
 cp "$BIN" "$RES/bin/tablet-sketch-hid"
 chmod +x "$RES/bin/tablet-sketch-hid"
 

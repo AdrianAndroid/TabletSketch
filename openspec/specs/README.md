@@ -10,7 +10,7 @@
 | [`sketch-document`](sketch-document/spec.md) | 多画布（主进程权威、两套入口共用、切换先落盘）、`.excalidraw`、自动保存、导入导出、素材库 | bootstrap-tablet-sketch / connect-multi-board-documents |
 | [`app-settings`](app-settings/spec.md) | 设置入口、设置小窗、五处布局与样式取值可定制、逐图元样式显隐勾选、配置档导入导出、拖拽排序实时预览与落坑保存、板载键统一入口下拉选功能、持久化、四页真实 UI 界面预览与预览上直接拖动重排 | bootstrap-tablet-sketch / turn-radial-menu-into-style-wheel / refactor-configurable-layouts / adapt-ui-scale-and-shape-style-toggles / drag-sort-live-preview / unify-onboard-keybindings / auto-island-columns / add-layout-ui-previews |
 | [`express-keys`](express-keys/spec.md) | 8 板载键 + 2 笔侧键、默认映射、侧键 2 工具环、板载键应用接管、持久化、动作落到真实 API、撤销/重做走键盘动作、固件连发 220ms 去抖、板载键卡片常亮当前工具/面板状态 | bootstrap-tablet-sketch / map-onboard-keys / turn-radial-menu-into-style-wheel / add-pen-side-key2-tool-ring / refactor-configurable-layouts / fix-pad-undo-redo / add-pad-key-current-state |
-| [`app-lifecycle`](app-lifecycle/spec.md) | 独立 App、入口、权限、无设备回退、单实例 | bootstrap-tablet-sketch / add-mouse-input |
+| [`app-lifecycle`](app-lifecycle/spec.md) | 独立 App、入口、状态栏图标（左键开画板、右键菜单、关窗驻留）、权限、无设备回退、单实例 | bootstrap-tablet-sketch / add-mouse-input / add-status-bar-icon / launch-without-focus |
 | [`app-icon`](app-icon/spec.md) | 自有图标、全尺寸、可重复生成 | add-app-icon |
 | [`site-pages`](site-pages/spec.md) | 中文产品展示页、纯静态、截图画廊、输入理念、GitHub Actions 自动部署 | publish-product-pages |
 
@@ -57,6 +57,8 @@
 | 2026-11-29 | `fix-pen-stroke-sampling-latency` | 已归档：状态机距离阈值单位从误标的画布 pt 改为归一化坐标，30 帧小字采样不再被吞成飞线；新增 PenStateMachineTests 固化重复帧过滤与离板收尾 |
 | 2026-11-29 | `publish-product-pages` | 已归档：中文产品展示页发布到 GitHub Pages，含动态效果、截图画廊与 Actions 自动部署 |
 | 2026-11-29 | `smooth-pen-stroke-batching` | 已归档：笔 changed 采样按帧合并派发（rAF 批量、不丢点），began/ended 即时，缓解手写发涩 |
+| 2026-12-04 | `launch-without-focus` | 已归档：启动窗口出现但不抢焦点，显式入口才激活 |
+| 2026-12-04 | `add-status-bar-icon` | 已归档：菜单栏常驻模板图标，左键开画板、右键菜单；关窗驻留并停 HID |
 | 2026-11-29 | `extend-stroke-width-tiers` | 已归档：笔宽向更细扩展到六档（发丝 0.15 / 极细 0.3 / 超细 0.5 / 细 1 / 中 2 / 粗 4），旧三档配置平滑升级、自定义档位保留 |
 | 2026-11-29 | `connect-multi-board-documents` | 已归档：接通多画布文档——主进程统一持有索引与场景、浮岛面板与原生按钮共用、切换先落盘、自动保存、旧 localStorage 条目迁移 |
 | 2026-11-29 | `close-library-after-insert` | 已归档：素材插入改为一次性动作——面板与分类高亮收起、工具恢复到插入前、多元素素材成组选中 |

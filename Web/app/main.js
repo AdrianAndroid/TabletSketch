@@ -4,7 +4,17 @@
 // 真正的 HID 读取在 Swift 小工具 tablet-sketch-hid 里，这里通过 spawn 拉起来，
 // 逐行读 stdout 的 JSON（见 hid-bridge.js）。
 
-const { app, BrowserWindow, Menu, ipcMain, nativeTheme, dialog, shell } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  Menu,
+  Tray,
+  ipcMain,
+  nativeImage,
+  nativeTheme,
+  dialog,
+  shell
+} = require("electron");
 const path = require("node:path");
 const fsp = require("node:fs/promises");
 const { HidBridge } = require("./hid-bridge");
@@ -28,6 +38,7 @@ const DEV = !!process.env.TS_DEV;
 
 let win = null;
 let hid = null;
+let tray = null;
 
 // 默认保存位置按 AGENTS.md R4：~/Pictures/TabletSketch/Sketches
 function sketchDir() {
@@ -186,7 +197,9 @@ function createWindow() {
   });
 
   // 窗口先出现、内容后填充，避免看到白屏加载过程
-  win.once("ready-to-show", () => win.show());
+  // 启动不抢焦点（app-lifecycle）：窗口照常出现，但不激活应用、不打断当前前台应用。
+  // 用户点状态栏图标 / Dock / Command+Tab 时才真正激活。
+  win.once("ready-to-show", () => win.showInactive());
 
   // 双保险：系统级双击标题栏 / 全屏手势若绕过 maximizable，也立刻退回
   win.on("maximize", () => win.unmaximize());
@@ -232,25 +245,89 @@ function createWindow() {
     if (!hid) startHid();
   });
 
+  // 关窗不是退出应用，页面一销毁就拿不到防抖中的最后一笔：先落盘再销毁。
+  // 退出应用时 before-quit 已置 __tsBoardsFlushed，这里直接放行避免重复 flush。
+  let closing = false;
+  win.on("close", (event) => {
+    if (global.__tsBoardsFlushed || closing || !win || win.isDestroyed()) return;
+    closing = true;
+    event.preventDefault();
+    win.webContents
+      .executeJavaScript("window.deckSketch?.flushScene?.()")
+      .catch(() => {})
+      .finally(() => {
+        if (win && !win.isDestroyed()) win.destroy();
+      });
+  });
+
   win.on("closed", () => {
     clearTimeout(releaseTimer);
     win = null;
+    // R3.6 / app-lifecycle：窗口关闭即停止采集，应用继续驻留菜单栏
+    hid?.stop();
+    hid = null;
   });
+
+  return win;
+}
+
+// ---- 状态栏图标：常驻入口（R0 / app-lifecycle）----
+// 左键直接开画板，右键才出菜单。macOS 上一旦 setContextMenu，左键就只会弹菜单，
+// 所以这里不设置上下文菜单，改用 popUpContextMenu。
+function buildTray() {
+  if (tray) return;
+  const iconPath = path.join(__dirname, "tray", "TrayIconTemplate.png");
+  const icon = nativeImage.createFromPath(iconPath);
+  if (icon.isEmpty()) console.log("[tray] 图标缺失：", iconPath);
+  else icon.setTemplateImage(true);
+
+  tray = new Tray(icon);
+  tray.setToolTip("TabletSketch");
+
+  const menu = Menu.buildFromTemplate([
+    { label: "打开画板", click: () => showBoard() },
+    {
+      label: "打开草图文件夹",
+      click: () => {
+        const dir = sketchDir();
+        fsp.mkdir(dir, { recursive: true }).then(() => shell.openPath(dir));
+      }
+    },
+    { type: "separator" },
+    { label: "退出 TabletSketch", role: "quit" }
+  ]);
+
+  tray.on("click", () => showBoard());
+  tray.on("right-click", () => tray.popUpContextMenu(menu));
+  console.log("[tray] 已创建菜单栏图标", tray.getBounds());
+}
+
+function showBoard() {
+  if (win && !win.isDestroyed()) {
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    return win;
+  }
+  return createWindow();
 }
 
 app.whenReady().then(() => {
   buildMenu();
+  buildTray();
   createWindow();
   startHid();
   if (process.env.TS_FAKE) runFakePen();
 
   app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    showBoard();
   });
 });
 
 app.on("window-all-closed", () => {
-  app.quit();
+  // 关窗不退应用：状态栏图标是常驻入口，再打开时重新拉起窗口与 HID。
+  // 只有在没有状态栏图标（开发态裸跑）时才跟随窗口退出，避免留下僵尸进程。
+  if (!tray) app.quit();
 });
 
 app.on("before-quit", async (event) => {
@@ -356,6 +433,7 @@ setInterval(() => {
 }, 1000);
 
 function startHid() {
+  if (hid) return;
   hid = new HidBridge({
     onEvent: (payload) => {
       if (payload?.t === "pen") penFrameCount += 1;

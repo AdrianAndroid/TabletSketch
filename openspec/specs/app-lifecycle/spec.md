@@ -1,4 +1,6 @@
-# app-lifecycle 变更（bootstrap-tablet-sketch）
+# app-lifecycle · 稳定规格
+
+> 合并自 `bootstrap-tablet-sketch` → `add-status-bar-icon` → `launch-without-focus`。冲突处以后写的为准。
 
 ## Purpose
 
@@ -56,6 +58,53 @@ TabletSketch SHALL 作为独立 macOS 应用运行，不依赖 MacAppControlDeck
 - **WHEN** 用户在应用已运行时再次打开
 - **THEN** MUST 激活已有实例
 - **AND** MUST NOT 创建第二个 HID reader 或第二个画布窗口
+
+### Requirement: 状态栏图标
+
+应用 SHALL 在菜单栏常驻状态栏图标，作为打开画板的稳定入口。
+
+#### Scenario: 常驻图标
+
+- **WHEN** 应用启动完成
+- **THEN** 菜单栏 MUST 出现 TabletSketch 状态栏图标
+- **AND** 图标 MUST 为模板图，跟随系统深浅色自动反色
+
+#### Scenario: 左键单击图标
+
+- **WHEN** 用户左键单击状态栏图标
+- **THEN** MUST 激活已有画板窗口（最小化则先还原）
+- **AND** 没有窗口时 MUST 新建画板窗口
+- **AND** MUST NOT 创建第二个 HID 采集器
+
+#### Scenario: 右键菜单
+
+- **WHEN** 用户右键单击状态栏图标
+- **THEN** 菜单 MUST 包含「打开画板」「打开草图文件夹」「退出 TabletSketch」
+- **AND** 「退出」MUST 先 flush 当前画布再退出
+
+#### Scenario: 关窗后驻留
+
+- **WHEN** 用户关闭最后一个画板窗口
+- **THEN** 应用 MUST 继续驻留菜单栏与 Dock
+- **AND** 关闭前 MUST 先 flush 当前画布，不得丢失防抖中的最后一笔
+- **AND** HID 采集器 MUST 停止
+- **AND** 再次点击状态栏图标 MUST 重新打开窗口并恢复手写板
+
+### Requirement: 启动不抢焦点
+
+应用 SHALL 在自动启动时让位给当前前台应用，只在用户主动点入口时才激活自身。
+
+#### Scenario: 启动不抢焦点
+
+- **WHEN** 应用启动或重启时用户正在使用别的应用
+- **THEN** 画板窗口 MUST 出现
+- **AND** MUST NOT 抢占键盘焦点
+- **AND** MUST NOT 改变当前前台应用
+
+#### Scenario: 显式入口仍抢焦点
+
+- **WHEN** 用户点击状态栏图标、点击 Dock 图标或在 `Command+Tab` 中选回应用
+- **THEN** 应用 MUST 正常激活并聚焦画板窗口
 
 ### Requirement: 模式与无设备回退
 
@@ -116,6 +165,7 @@ TabletSketch SHALL 作为独立 macOS 应用运行，不依赖 MacAppControlDeck
 - **THEN** HID reader MUST 停止
 - **AND** WebView MUST 释放或停止计时器
 - **AND** 不得继续占用设备或 CPU
+- **AND** 应用 MUST NOT 因此退出（状态栏入口保留）
 
 #### Scenario: 应用退出
 
