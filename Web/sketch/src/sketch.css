@@ -10,7 +10,7 @@ body,
   box-sizing: border-box;
   margin: 0;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--ts-page, #ffffff);
 }
 
 /* 手写区：整窗减去按键带之后剩下来的全部，画布被关在里面 */
@@ -21,7 +21,7 @@ body,
   margin: 8px 12px 12px;
   border-radius: 14px;
   overflow: hidden;
-  background: #f5f7fa;
+  background: var(--ts-stage, #f5f7fa);
 }
 
 .ts-stage > .excalidraw,

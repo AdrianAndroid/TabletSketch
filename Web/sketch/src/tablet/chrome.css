@@ -3,6 +3,15 @@
 
 :root {
   --ts-bg: #ffffff;
+  /* 窗口即板面：页面 / 手写区 / 按键带 / 键卡四层底色，深色模式统一覆盖 */
+  --ts-page: #ffffff;
+  --ts-stage: #f5f7fa;
+  --ts-band-bg: #ffffff;
+  --ts-band-line: #eceef3;
+  --ts-key-bg: #fbfcfd;
+  --ts-key-line: #e9ecf2;
+  --ts-key-ink: #b6bcc8;
+  --ts-key-num-bg: rgba(182, 188, 200, 0.14);
   --ts-surface: rgba(252, 252, 253, 0.86);
   --ts-surface-solid: #fcfcfd;
   --ts-line: rgba(19, 20, 23, 0.08);
@@ -1877,6 +1886,14 @@ body.tablet-mode {
 @media (prefers-color-scheme: dark) {
   :root {
     --ts-bg: #121212;
+    --ts-page: #0e0f11;
+    --ts-stage: #1b1c1f;
+    --ts-band-bg: #1b1c1f;
+    --ts-band-line: rgba(255, 255, 255, 0.08);
+    --ts-key-bg: rgba(255, 255, 255, 0.06);
+    --ts-key-line: rgba(255, 255, 255, 0.12);
+    --ts-key-ink: #9aa0a7;
+    --ts-key-num-bg: rgba(255, 255, 255, 0.1);
     --ts-surface: rgba(38, 39, 43, 0.86);
     --ts-surface-solid: #26272b;
     --ts-line: rgba(255, 255, 255, 0.09);
@@ -2019,8 +2036,8 @@ body.tablet-mode {
   flex-direction: column;
   pointer-events: auto;
   -webkit-app-region: no-drag;
-  background: #ffffff;
-  border-bottom: 1px solid #eceef3;
+  background: var(--ts-band-bg);
+  border-bottom: 1px solid var(--ts-band-line);
   user-select: none;
 }
 
@@ -2054,9 +2071,9 @@ body.tablet-mode {
   align-items: center;
   justify-content: flex-start;
   gap: calc(6px * var(--ts-ui-scale));
-  background: #fbfcfd;
-  box-shadow: inset 0 0 0 1px #e9ecf2;
-  color: #b6bcc8;
+  background: var(--ts-key-bg);
+  box-shadow: inset 0 0 0 1px var(--ts-key-line);
+  color: var(--ts-key-ink);
   -webkit-app-region: no-drag;
   transition: none;
 }
@@ -2066,7 +2083,7 @@ body.tablet-mode {
   width: calc(22px * var(--ts-ui-scale));
   height: calc(22px * var(--ts-ui-scale));
   border-radius: 50%;
-  background: rgba(182, 188, 200, 0.14);
+  background: var(--ts-key-num-bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2149,7 +2166,7 @@ body.tablet-mode {
   width: calc(202px * var(--ts-ui-scale));
   padding: calc(8px * var(--ts-ui-scale)) calc(11px * var(--ts-ui-scale)) calc(9px * var(--ts-ui-scale));
   border-radius: calc(12px * var(--ts-ui-scale));
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--ts-surface);
   backdrop-filter: blur(12px);
   border: 1px solid var(--ts-line);
   box-shadow: 0 8px 24px rgba(20, 28, 42, 0.09);
@@ -2243,7 +2260,7 @@ body.tablet-mode {
   border-radius: 11px;
   font-size: 10px;
   color: var(--ts-text-dim);
-  background: rgba(255, 255, 255, 0.82);
+  background: var(--ts-surface);
   border: 1px solid var(--ts-line);
   box-shadow: 0 2px 8px rgba(20, 28, 42, 0.06);
   pointer-events: auto;

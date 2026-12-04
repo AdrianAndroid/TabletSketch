@@ -7,9 +7,12 @@
 //
 // 输出：Docs/images/features/*.png
 
-const { app, BrowserWindow } = require("electron");
+const { app, BrowserWindow, nativeTheme } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
+
+// README 截图固定浅色；TS_THEME=dark 可生成深色版本做人工核对。
+nativeTheme.themeSource = process.env.TS_THEME === "dark" ? "dark" : "light";
 
 app.setPath("userData", "/tmp/ts-screenshots-profile");
 if (app.dock) app.dock.hide();

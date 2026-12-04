@@ -159,8 +159,8 @@ function loadScene(json) {
       elements,
       appState: {
         ...restoredAppState,
-        viewBackgroundColor: "#f5f7fa",
-        theme: "light",
+        viewBackgroundColor: CANVAS_BG,
+        theme: currentTheme,
         selectedElementIds: {},
         editingElement: null,
         openDialog: null,
@@ -672,9 +672,34 @@ function isEditingText() {
   );
 }
 
+// 深色模式：跟随系统。Excalidraw 的深色是「画布填浅色 + CSS invert 滤镜」，
+// 所以 viewBackgroundColor 两种主题都保持浅色；给成深色会被滤镜再翻成浅灰。
+const CANVAS_BG = "#f5f7fa";
+const systemTheme = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches
+    ? "dark"
+    : "light";
+let currentTheme = systemTheme();
+
 function App() {
   const [boardState, setBoardState] = useState(boardUI);
   const [switching, setSwitching] = useState(false);
+  const [theme, setTheme] = useState(systemTheme);
+
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return;
+    const sync = () => {
+      const next = media.matches ? "dark" : "light";
+      currentTheme = next;
+      setTheme(next);
+      excalidrawAPI?.updateScene?.({
+        appState: { theme: next, viewBackgroundColor: CANVAS_BG }
+      });
+    };
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     boardUISetter = setBoardState;
@@ -710,7 +735,7 @@ function App() {
       <div className="ts-stage">
       <Excalidraw
         langCode="zh-CN"
-        theme="light"
+        theme={theme}
         name="UI 草图"
         aiEnabled={false}
         showDeprecatedFonts={false}
@@ -731,7 +756,8 @@ function App() {
         initialData={{
           elements: [],
           appState: {
-            viewBackgroundColor: "#f5f7fa",
+            viewBackgroundColor: CANVAS_BG,
+            theme: currentTheme,
             currentItemFontFamily: 1,
             // 默认线宽：超细。画笔由 tablet-sketch.js 换算成 freedraw 量纲。
             currentItemStrokeWidth: DEFAULT_STROKE_WIDTH
