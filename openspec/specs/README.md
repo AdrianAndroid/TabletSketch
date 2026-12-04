@@ -58,7 +58,7 @@
 | 2026-11-29 | `publish-product-pages` | 已归档：中文产品展示页发布到 GitHub Pages，含动态效果、截图画廊与 Actions 自动部署 |
 | 2026-11-29 | `smooth-pen-stroke-batching` | 已归档：笔 changed 采样按帧合并派发（rAF 批量、不丢点），began/ended 即时，缓解手写发涩 |
 | 2026-12-04 | `pick-under-pointer-always` | 已归档：样式环每次开环都按指针拾取，有选中也会改选；拾取提速且不吞原选区 |
-| 2026-12-04 | `redesign-stroke-width-tiers` | 已归档：六档等比 0.15→4，档位收口到 stroke-widths.js |
+| 2026-12-04 | `redesign-stroke-width-tiers` | 已归档：六档等比 0.15→4（中 1.08 向下三档、向上两档到最粗 4），档位收口到 stroke-widths.js |
 | 2026-12-04 | `default-hairline-equal-stroke` | 已归档：默认超细 0.5，自由笔按 ÷4.25 换算与图形同宽 |
 | 2026-12-04 | `background-launch-on-restart` | 已归档：重启改用 `open -g`，Finder 前台时也不被抢焦点 |
 | 2026-12-04 | `polish-band-layout` | 已归档：按键带 64→74pt，键卡 32pt，顶边留白不再贴窗 |
