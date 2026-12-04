@@ -106,6 +106,8 @@ const SCENES = [
     code: String.raw`
       await reset();
       br.setTool("freedraw");
+      // 默认已是超细（0.5），压感对比用「中」档才看得出手感
+      br.setStyle({ strokeWidth: 4 });
       await sleep(100);
       await stroke([[0.10, 0.22], [0.28, 0.22], [0.46, 0.22], [0.64, 0.22], [0.82, 0.22]], 0.01);
       await stroke([[0.10, 0.42], [0.28, 0.42], [0.46, 0.42], [0.64, 0.42], [0.82, 0.42]], 0.20);

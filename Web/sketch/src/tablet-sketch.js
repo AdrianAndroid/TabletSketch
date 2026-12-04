@@ -31,6 +31,28 @@ const TOOL_TYPES = new Set([
 ]);
 
 let api = null;
+
+// 自由笔的线宽在 Excalidraw 里是「轮廓尺寸」，渲染时会再乘 4.25 并受压力调节，
+// 与图形的 strokeWidth 不是同一量纲。界面里的档位（0.15…4）按图形语义统一，
+// 存到 freedraw 元素时除以这个系数，两类图元看上去才一样粗。系数取自
+// vendor/excalidraw/renderer/renderElement.ts 的 `size: strokeWidth * 4.25`。
+const FREEDRAW_STROKE_FACTOR = 4.25;
+const DEFAULT_WIDTH_TIER = 0.5; // 超细
+
+/** 界面档位 → 元素实际 strokeWidth。 */
+function elementWidthForTool(tier, toolType) {
+  return toolType === "freedraw" ? tier / FREEDRAW_STROKE_FACTOR : tier;
+}
+
+/** 元素实际 strokeWidth → 界面档位（freedraw 反算回 0.5 这类档位值）。 */
+function tierWidthForElement(element) {
+  if (!element) return null;
+  return element.type === "freedraw"
+    ? element.strokeWidth * FREEDRAW_STROKE_FACTOR
+    : element.strokeWidth;
+}
+
+let widthTier = DEFAULT_WIDTH_TIER;
 let drawing = false;
 let strokeSource = null;
 /** 用户主动选过工具后，启动阶段的默认画笔不再覆盖。 */
@@ -264,9 +286,23 @@ function ensureDrawTool() {
     const state = api.getAppState();
     if (state.activeTool?.type === "freedraw") return;
     api.setActiveTool({ type: "freedraw" });
+    syncToolWidth("freedraw");
     console.log("[tool] 已切到手写笔");
   } catch (error) {
     console.warn("[tool] 切换失败", error);
+  }
+}
+
+/** 工具切换时把「界面档位」换算成该工具的量纲，否则画笔会继承图形的宽度。 */
+function syncToolWidth(toolType) {
+  if (!api) return;
+  try {
+    api.updateScene({
+      appState: { currentItemStrokeWidth: elementWidthForTool(widthTier, toolType) },
+      captureUpdate: "NEVER"
+    });
+  } catch (error) {
+    console.warn("[style] 同步线宽失败", error);
   }
 }
 
@@ -392,11 +428,14 @@ function sceneCenter() {
   };
 }
 
-function stylePatchToAppState(patch) {
+function stylePatchToAppState(patch, toolType) {
   const next = {};
   if (patch.strokeColor !== undefined) next.currentItemStrokeColor = patch.strokeColor;
   if (patch.backgroundColor !== undefined) next.currentItemBackgroundColor = patch.backgroundColor;
-  if (patch.strokeWidth !== undefined) next.currentItemStrokeWidth = patch.strokeWidth;
+  if (patch.strokeWidth !== undefined) {
+    widthTier = patch.strokeWidth;
+    next.currentItemStrokeWidth = elementWidthForTool(patch.strokeWidth, toolType);
+  }
   if (patch.strokeStyle !== undefined) next.currentItemStrokeStyle = patch.strokeStyle;
   if (patch.fillStyle !== undefined) next.currentItemFillStyle = patch.fillStyle;
   if (patch.opacity !== undefined) next.currentItemOpacity = patch.opacity;
@@ -426,7 +465,9 @@ function stylePatchToElements(elements, selectedIds, patch) {
     const next = { ...element };
     if (patch.strokeColor !== undefined) next.strokeColor = patch.strokeColor;
     if (patch.backgroundColor !== undefined) next.backgroundColor = patch.backgroundColor;
-    if (patch.strokeWidth !== undefined) next.strokeWidth = patch.strokeWidth;
+    if (patch.strokeWidth !== undefined) {
+      next.strokeWidth = elementWidthForTool(patch.strokeWidth, element.type);
+    }
     if (patch.strokeStyle !== undefined) next.strokeStyle = patch.strokeStyle;
     if (patch.fillStyle !== undefined) next.fillStyle = patch.fillStyle;
     if (patch.opacity !== undefined) next.opacity = patch.opacity;
@@ -526,6 +567,7 @@ function installTabletSketch(excalidrawApi) {
     setTool(name) {
       if (!TOOL_TYPES.has(name)) return false;
       api.setActiveTool({ type: name });
+      syncToolWidth(name);
       userPickedTool = true;
       return true;
     },
@@ -602,6 +644,10 @@ function installTabletSketch(excalidrawApi) {
       return api.getSceneElements();
     },
     loadScene(data) {
+      // 场景里保存的 currentItemStrokeWidth 可能是另一种工具的量纲，加载后按当前工具重算
+      requestAnimationFrame(() =>
+        syncToolWidth(api.getAppState().activeTool?.type || "selection")
+      );
       if (!data || !Array.isArray(data.elements)) return false;
       api.updateScene({
         elements: restoreElements(data.elements, null),
@@ -705,7 +751,10 @@ function installTabletSketch(excalidrawApi) {
       const state = api.getAppState();
       const selected = state.selectedElementIds || {};
       const hasSelection = Object.keys(selected).some((id) => selected[id]);
-      const appStatePatch = stylePatchToAppState(patch);
+      const appStatePatch = stylePatchToAppState(
+        patch,
+        state.activeTool?.type || "selection"
+      );
       if (hasSelection) {
         const elements = stylePatchToElements(
           api.getSceneElements(),
@@ -746,6 +795,7 @@ function installTabletSketch(excalidrawApi) {
 
       const fieldValues = (field) =>
         selected.map((element) => {
+          if (field === "strokeWidth") return tierWidthForElement(element);
           if (field === "roundness") return element.roundness ? "round" : "sharp";
           if (field === "arrowType") {
             return element.elbowed ? "elbow" : element.roundness ? "round" : "sharp";
@@ -791,7 +841,12 @@ function installTabletSketch(excalidrawApi) {
         style: {
           strokeColor: first?.strokeColor ?? state.currentItemStrokeColor,
           backgroundColor: first?.backgroundColor ?? state.currentItemBackgroundColor,
-          strokeWidth: first?.strokeWidth ?? state.currentItemStrokeWidth,
+          strokeWidth: first
+            ? tierWidthForElement(first)
+            : elementWidthForTool(
+                widthTier,
+                state.activeTool?.type || "selection"
+              ),
           strokeStyle: first?.strokeStyle ?? state.currentItemStrokeStyle,
           fillStyle: first?.fillStyle ?? state.currentItemFillStyle,
           opacity: first?.opacity ?? state.currentItemOpacity,
