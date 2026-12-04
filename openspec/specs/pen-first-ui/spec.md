@@ -35,6 +35,13 @@ TabletSketch SHALL 在手写板模式下把窗口做成「一块板子」，而�
 - **THEN** 窗口 MUST 直接可用，不要求先打开设置
 - **AND** 菜单栏 MUST 提供「打开 TabletSketch」入口
 
+#### Scenario: 按键带留白
+
+- **WHEN** 窗口显示按键带
+- **THEN** 键卡顶边 MUST 与窗口顶边保持至少 36pt 间距
+- **AND** 键卡 MUST NOT 与红绿灯、画布名文字在视觉上贴边
+- **AND** 按键带总高 MUST NOT 超过 76pt，保持紧凑
+
 ### Requirement: 顶部拖动条
 
 应用 SHALL 用一条极薄的顶部条承担窗口拖动与基本信息。

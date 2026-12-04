@@ -2014,7 +2014,7 @@ body.tablet-mode {
   top: 0;
   left: 0;
   right: 0;
-  height: calc(64px * var(--ts-ui-scale));
+  height: calc(74px * var(--ts-ui-scale));
   display: flex;
   flex-direction: column;
   pointer-events: auto;
@@ -2026,7 +2026,7 @@ body.tablet-mode {
 
 .ts-band-head {
   -webkit-app-region: drag;
-  height: calc(22px * var(--ts-ui-scale));
+  height: calc(34px * var(--ts-ui-scale));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2037,7 +2037,7 @@ body.tablet-mode {
 .ts-band-keys {
   -webkit-app-region: no-drag;
   position: relative;
-  height: calc(42px * var(--ts-ui-scale));
+  height: calc(40px * var(--ts-ui-scale));
   flex: 0 0 auto;
 }
 
@@ -2045,11 +2045,11 @@ body.tablet-mode {
 .ts-band-key {
   position: absolute;
   top: 50%;
-  width: calc(64px * var(--ts-ui-scale));
-  height: calc(30px * var(--ts-ui-scale));
-  margin: calc(-15px * var(--ts-ui-scale)) 0 0 calc(-32px * var(--ts-ui-scale));
+  width: calc(62px * var(--ts-ui-scale));
+  height: calc(32px * var(--ts-ui-scale));
+  margin: calc(-16px * var(--ts-ui-scale)) 0 0 calc(-31px * var(--ts-ui-scale));
   padding: 0 calc(5px * var(--ts-ui-scale));
-  border-radius: calc(10px * var(--ts-ui-scale));
+  border-radius: calc(11px * var(--ts-ui-scale));
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -2143,7 +2143,7 @@ body.tablet-mode {
 
 .ts-tele {
   position: absolute;
-  top: calc(72px * var(--ts-ui-scale));
+  top: calc(82px * var(--ts-ui-scale));
   /* 固定在右上，但给右侧工具岛让出宽度，避免视窗重叠 */
   right: calc(128px * var(--ts-ui-scale));
   width: calc(202px * var(--ts-ui-scale));
@@ -2236,7 +2236,7 @@ body.tablet-mode {
 
 .ts-layer .ts-tele-chip {
   position: absolute;
-  top: 72px;
+  top: 82px;
   right: 128px;
   height: 22px;
   padding: 0 9px;
