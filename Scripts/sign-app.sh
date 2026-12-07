@@ -58,17 +58,23 @@ codesign --verify --deep --strict --verbose=1 "$APP"
 
 echo "校验 designated requirement…"
 DR="$(codesign -d --requirements - "$APP" 2>&1 || true)"
-if printf '%s' "$DR" | grep -q 'cdhash' && ! printf '%s' "$DR" | grep -Eq 'certificate root|certificate leaf|anchor apple'; then
-  echo "错误：designated requirement 是纯 cdhash（ad-hoc），重建会重置 TCC 授权。"
-  printf '%s\n' "$DR"
-  exit 1
+if [[ "$SIGN_ID" == "-" ]]; then
+  # 分发到其他机器时用 ad-hoc：对方没有本机证书，只能用 cdhash 身份。
+  # 代价是重装/重建后要重新授权输入监控；本机日常安装仍必须用证书身份。
+  echo "  ad-hoc 签名：跳过稳定身份校验（仅用于分发）"
+else
+  if printf '%s' "$DR" | grep -q 'cdhash' && ! printf '%s' "$DR" | grep -Eq 'certificate root|certificate leaf|anchor apple'; then
+    echo "错误：designated requirement 是纯 cdhash（ad-hoc），重建会重置 TCC 授权。"
+    printf '%s\n' "$DR"
+    exit 1
+  fi
+  if ! printf '%s' "$DR" | grep -Eq 'certificate root|certificate leaf|anchor apple'; then
+    echo "错误：designated requirement 不是稳定证书身份。"
+    printf '%s\n' "$DR"
+    exit 1
+  fi
+  printf '%s\n' "$DR" | sed -n 's/^designated requirement => /  designated => /p'
 fi
-if ! printf '%s' "$DR" | grep -Eq 'certificate root|certificate leaf|anchor apple'; then
-  echo "错误：designated requirement 不是稳定证书身份。"
-  printf '%s\n' "$DR"
-  exit 1
-fi
-printf '%s\n' "$DR" | sed -n 's/^designated => /  designated => /p'
 
 # 采集器必须真的签上：它是 seize 设备的进程，未签名时输入监控授权不生效
 HID="$APP/Contents/Resources/app/bin/tablet-sketch-hid"

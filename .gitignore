@@ -43,3 +43,7 @@ Web/app/release/
 
 # 站点图片由 Scripts/sync-site-images.sh 从 Docs/images 同步，不重复入库
 site/images/
+
+# 分发包与组装中间产物
+/Build/
+/dist/

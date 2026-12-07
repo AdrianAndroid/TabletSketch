@@ -115,7 +115,14 @@ Scripts/install-local.sh               # 固定身份签名 + 覆盖安装到 /A
 
 签名身份固定为钥匙串里的 `MacAppControlDeck Self-Signed`（与主项目同一张本机自签证书），不签名不安装。找不到证书会直接失败，不会悄悄降级成 ad-hoc——否则每次重建「输入监控」授权都要重新点一遍。安装后可用 `codesign -d --requirements - /Applications/TabletSketch.app` 确认 designated requirement 是 `certificate root`，不是 `cdhash`。
 
-首次运行需要给 App 授权「输入监控」（系统设置 → 隐私与安全性 → 输入监控）。固定签名后这个授权可以长期复用。
+首次运行需要给 App 授权「输入监控」（系统设置 → 隐私与安全性 → 输入监控）。
+
+### 装到另一台 Mac
+
+Apple Silicon 上执行 `Scripts/make-dist.sh`，产物在 `dist/`：`.dmg`（拖入 Applications，
+含《安装说明.txt》）、`.zip` 与 `.sha256`。分发包使用 ad-hoc 签名：首次打开需在
+系统设置 → 隐私与安全性 里放行，并手动授予「输入监控」；覆盖安装后可能需重新授权。
+未使用 Developer ID、未公证，属本地构建分发。固定签名后这个授权可以长期复用。
 
 调试开关：
 
@@ -182,7 +189,7 @@ openspec/changes/archive/YYYY-MM-DD-<change-id>/
 openspec/specs/<capability>/spec.md
 ```
 
-已归档 60 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
+已归档 61 个变更，稳定规格 9 份：`pen-input`、`canvas-mapping`、`pen-first-ui`、`sketch-document`、`app-settings`、`express-keys`、`app-lifecycle`、`app-icon`、`site-pages`。索引见 `openspec/specs/README.md`。
 
 ## 已知限制
 
