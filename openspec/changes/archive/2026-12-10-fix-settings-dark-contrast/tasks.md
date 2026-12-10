@@ -1,0 +1,8 @@
+- [x] `:root` 增加 `--ts-card` / `--ts-toggle-track` / `--ts-segment-active` 浅色值
+- [x] 系统深色媒体查询与 `html[data-theme="dark"]` 各补一份深色值
+- [x] `.ts-card`、`.ts-toggle`、`.ts-segments`、`.ts-segment.is-on` 改用变量，删除深色分支里的重复覆盖
+- [x] `html[data-theme="light"]` 补浅色值（系统深色 + 手动浅色的对称路径）
+- [x] 前端构建通过
+- [x] 三态截图验证：浅色 / 手动深色（系统浅色）/ 设置各页可读
+- [x] 固定身份签名覆盖安装并保留运行窗口
+- [x] Electron 离屏回归 226/226

@@ -993,6 +993,18 @@ TabletSketch SHALL 在手写板模式下把窗口做成「一块板子」，而�
 - **AND** 画布 MUST 以 Excalidraw 深色主题渲染
 - **AND** `viewBackgroundColor` MUST 保持浅色值，由 Excalidraw 的深色滤镜负责显示反转
 
+#### Scenario: 设置面板随外观模式切换
+
+- **WHEN** 生效主题为深色（无论来自系统外观还是手动选择）
+- **THEN** 设置面板的卡片、开关轨道、分段按钮选中态 MUST 使用深色表面
+- **AND** 卡片标题与正文 MUST 在深色表面上可读
+
+#### Scenario: 两条深色路径取值一致
+
+- **WHEN** 深色分别由系统外观与手动选择触发
+- **THEN** 设置面板同一控件 MUST 呈现相同颜色
+- **AND** 取值 MUST 来源同一组主题变量，不得各写一份
+
 ### Requirement: 出厂布局顺序
 
 应用 SHALL 为右侧浮岛与板载键提供与真机手感一致的出厂顺序，并允许用户自定义后长期保留。

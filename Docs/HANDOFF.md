@@ -534,3 +534,35 @@ Web/app/node_modules/.bin/electron Tools/ui-test/main.js
 - `.ts-lib-detail` 补 `z-index: 64`，否则点击全被 `.ts-scrim` 吃掉。
 - 新增 `clearSelection()` 桥方法。
 - 回归 49/49 通过；素材详情可在 `Tools/ui-test/main.js` 里复跑。
+
+## 2026-12-10 · 全量回归与设置深色对比度修复（fix-settings-dark-contrast）
+
+### 本轮做了什么
+- 同步远端到 `5cfaa69`（含 `add-arm64-dist-package`、`add-local-ai-canvas-workspaces`、`restore-default-handwriting`）。
+- 全量回归：Swift 8/8、Electron 离屏 **226/226**、`Tools/ui-test/projects.test.cjs` 5/5。
+- AI 绘图 CLI 端到端实测通过（见下）。
+- 发现并修复一个深色模式缺陷。
+
+### 修复的缺陷
+「系统浅色 + 手动选深色」时，设置面板卡片仍是浅底、标题变白几乎不可见。
+根因：`.ts-card` / `.ts-toggle` / `.ts-segments` / `.ts-segment.is-on` 写死浅色值，只有 `@media (prefers-color-scheme: dark)` 分支补了覆盖，`html[data-theme="dark"]` 分支漏了同一组。
+改法：抽出 `--ts-card` / `--ts-toggle-track` / `--ts-segments-bg` / `--ts-segment-active` 四个变量，在 `:root`、系统深色媒体查询、`html[data-theme="light"]`、`html[data-theme="dark"]` 四处各定义一份，删除媒体查询里的重复覆盖。
+注意 `html[data-theme="light"]` 也必须补：否则「系统深色 + 手动浅色」会反向踩同一个坑。
+
+### AI 绘图 CLI 实测结果
+```
+node Web/app/draw-cli.js list   --project <dir>            # 空目录返回 boards:[]
+node Web/app/draw-cli.js create --project <dir> --name '测试画布' --scene <scene>
+node Web/app/draw-cli.js get    --project <dir> --board '测试画布.excalidraw'
+node Web/app/draw-cli.js update --project <dir> --board ... --revision <rev> --scene <scene>
+```
+- 正常 create / get / update 全部成功，`revision` 随内容变化。
+- 重复写同样内容不报冲突（revision 是内容哈希，幂等）。
+- 内容不同 + 旧 revision → `REVISION_CONFLICT`，磁盘未被覆盖。
+- 当前正在编辑的画布 → `BOARD_IN_USE`；切走后再写成功。
+- 重名 create → `FILE_CONFLICT`；目录不存在 → `INVALID_PROJECT`。
+- UI 侧：打开项目后标题变项目画布名，后台 `create` 只刷新列表、不切换当前画布，`返回手写工作区` 能恢复到原笔迹。
+
+### 本轮没能覆盖的
+- **手写板当前未连接**（`hidutil list` 无 `0x28BD`，采集器启动后报 `PEN_NOT_FOUND` 并退出，属设计内回退）。因此手写、板载 8 键、笔侧键、压感/倾斜读数这四项真机行为本轮**未验证**，只验证了界面渲染与读数为空态。
+- `Tools/ui-test/layout-config.test.mjs`、`style-categories.test.mjs`、`tool-wheel.test.mjs` 直接 `node` 跑会报 `ERR_UNKNOWN_FILE_EXTENSION`（依赖 `.jsx`，仓库未装 vitest/tsx/esbuild）。不在官方验证口径内。

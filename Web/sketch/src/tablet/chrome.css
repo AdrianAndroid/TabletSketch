@@ -18,6 +18,11 @@
   --ts-line-strong: rgba(19, 20, 23, 0.14);
   --ts-text: #1b1b1f;
   --ts-text-dim: #6b6f76;
+  /* 设置面板表面：卡片 / 开关轨道 / 分段按钮选中态，深色由两条深色路径共用 */
+  --ts-card: #f6f7f9;
+  --ts-toggle-track: #d6d9de;
+  --ts-segment-active: #ffffff;
+  --ts-segments-bg: rgba(19, 20, 23, 0.05);
   --ts-accent: #0a84ff;
   --ts-accent-soft: rgba(10, 132, 255, 0.12);
   /* 样式环必须遮住画布，单独用实色，不复用带 alpha 的强调色 */
@@ -1253,7 +1258,7 @@ body.tablet-mode {
 }
 
 .ts-card {
-  background: #f6f7f9;
+  background: var(--ts-card);
   border-radius: 10px;
   padding: 12px 14px;
 }
@@ -1340,7 +1345,7 @@ body.tablet-mode {
   width: 36px;
   height: 20px;
   border-radius: 10px;
-  background: #d6d9de;
+  background: var(--ts-toggle-track);
   position: relative;
   transition: background 0.16s ease;
 }
@@ -1367,7 +1372,7 @@ body.tablet-mode {
 
 .ts-segments {
   display: flex;
-  background: rgba(19, 20, 23, 0.05);
+  background: var(--ts-segments-bg);
   border-radius: 7px;
   padding: 2px;
 }
@@ -1382,7 +1387,7 @@ body.tablet-mode {
 }
 
 .ts-segment.is-on {
-  background: #fff;
+  background: var(--ts-segment-active);
   color: var(--ts-text);
   box-shadow: 0 1px 2px rgba(16, 18, 24, 0.12);
 }
@@ -1921,6 +1926,10 @@ body.tablet-mode {
     --ts-line-strong: rgba(255, 255, 255, 0.16);
     --ts-text: #eceef1;
     --ts-text-dim: #9aa0a7;
+    --ts-card: #2f3035;
+    --ts-toggle-track: #4a4d54;
+    --ts-segment-active: #3a3c42;
+    --ts-segments-bg: rgba(255, 255, 255, 0.08);
     --ts-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     --ts-radial-hover: #24405e;
     --ts-radial-dim: #303136;
@@ -1951,20 +1960,7 @@ body.tablet-mode {
     stroke: rgba(255, 255, 255, 0.14);
   }
 
-  .ts-card {
-    background: #2f3035;
-  }
-
-  .ts-toggle {
-    background: #4a4d54;
-  }
-
-  .ts-segments {
-    background: rgba(255, 255, 255, 0.08);
-  }
-
   .ts-segment.is-on {
-    background: #3a3c42;
     color: var(--ts-text);
   }
 
@@ -2385,6 +2381,10 @@ html[data-theme="light"] {
   --ts-line-strong: rgba(19, 20, 23, 0.14);
   --ts-text: #1b1b1f;
   --ts-text-dim: #6b6f76;
+  --ts-card: #f6f7f9;
+  --ts-toggle-track: #d6d9de;
+  --ts-segment-active: #ffffff;
+  --ts-segments-bg: rgba(19, 20, 23, 0.05);
 }
 
 /* 手动选择深色：系统浅色时补齐媒体查询里的深色规则 */
@@ -2404,6 +2404,10 @@ html[data-theme="dark"] {
   --ts-line-strong: rgba(255, 255, 255, 0.16);
   --ts-text: #eceef1;
   --ts-text-dim: #9aa0a7;
+  --ts-card: #2f3035;
+  --ts-toggle-track: #4a4d54;
+  --ts-segment-active: #3a3c42;
+  --ts-segments-bg: rgba(255, 255, 255, 0.08);
   --ts-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --ts-radial-hover: #24405e;
   --ts-radial-dim: #303136;
