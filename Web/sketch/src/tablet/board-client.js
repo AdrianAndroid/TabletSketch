@@ -165,6 +165,11 @@ export function boardsChangedEvent(detail) {
 
 export const boardClient = {
   backend: () => (hasNative() ? "native" : "local"),
+  projects: () => typeof window.tsBoards?.openProject === "function",
+  handwriting: (payload) => window.tsBoards.handwriting(payload),
+  openProject: (payload) => window.tsBoards.openProject(payload),
+  refresh: (payload) => window.tsBoards.refresh(payload),
+  importLegacy: (payload) => window.tsBoards.importLegacy(payload),
   list: () => backend().list(),
   init: (payload) => backend().init(payload),
   save: (payload) => backend().save(payload),

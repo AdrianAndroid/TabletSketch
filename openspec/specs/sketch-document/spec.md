@@ -23,37 +23,32 @@ TabletSketch SHALL 使用本地打包的 Excalidraw 0.18.1 资源，不依赖网
 - **THEN** 画布 MUST 正常打开、绘制、保存、导出
 - **AND** 不得出现空白页或资源 404
 
+### Requirement: 默认手写工作区
+
+应用 SHALL 启动时打开手写工作区，直接加载原有画布与笔迹，不要求导入或选择项目。
+
+#### Scenario: 目录项目是可选辅助功能
+
+- **WHEN** 用户显式打开目录项目或从项目返回手写工作区
+- **THEN** 必须先保存当前编辑，再切换视图；项目与原手写数据互不迁移、互不覆盖
+
 ### Requirement: 多画布文档
 
-应用 SHALL 支持多个独立画布，并以 `.excalidraw` 保存场景。
+应用 SHALL 将打开的真实目录作为项目，以其中直属、有效的 `.excalidraw` 文件为画布列表和内容的唯一来源。
 
-#### Scenario: 新建画布
+#### Scenario: 打开、扫描和恢复项目
 
-- **WHEN** 用户新建画布
-- **THEN** MUST 创建一个空白 `.excalidraw`
-- **AND** MUST 在 `index.json` 增加元信息
-- **AND** 新画布 MUST 成为当前画布
+- **WHEN** 用户打开或重新打开项目，或主动刷新
+- **THEN** MUST 从磁盘扫描，忽略其他资料和子目录，并报告坏文件、不可读文件和名称歧义
+- **AND** 再次打开项目时 MUST 恢复上次选中的画布；其不存在时按稳定顺序选第一张
+- **AND** 空目录 MUST 可用，不得创建私有项目索引
 
-#### Scenario: 切换画布
+#### Scenario: 新建、重命名和删除
 
-- **WHEN** 用户切换画布
-- **THEN** 当前画布 MUST 先落盘
-- **AND** 目标画布 MUST 加载自己的场景与视口
-- **AND** 切换失败 MUST 恢复原画布并提示
-
-#### Scenario: 重命名
-
-- **WHEN** 用户重命名画布
-- **THEN** `index.json` 的标题 MUST 更新
-- **AND** 空标题 MUST 被拒绝
-- **AND** 文件名/ID MUST NOT 因重命名而变化
-
-#### Scenario: 删除
-
-- **WHEN** 用户删除画布
-- **THEN** 必须二次确认
-- **AND** 删除后 MUST 选中相邻画布或新建空白画布
-- **AND** 不得删除最后一个画布导致应用无画布可用
+- **WHEN** 用户新建、重命名或删除画布
+- **THEN** 新建 MUST 在项目创建空白 `.excalidraw` 并选中，重命名 MUST 修改文件名且不得覆盖现有文件
+- **AND** 删除 MUST 二次确认并移入废纸篓，允许删到空项目
+- **AND** 单个文件和写入目标 MUST 限定在项目真实路径下，不得经过符号链接逃出项目
 
 ### Requirement: 默认路径与原子写入
 
@@ -78,7 +73,7 @@ TabletSketch SHALL 使用本地打包的 Excalidraw 0.18.1 资源，不依赖网
 - **WHEN** 写入 `.excalidraw`
 - **THEN** MUST 先写临时文件，再原子替换
 - **AND** 写入失败 MUST 保留旧文件
-- **AND** 不得覆盖用户原文件
+- **AND** 新建不得覆盖已存在的文件；更新须匹配读取时的 revision，禁止重建被外部移除的画布
 
 ### Requirement: 草稿恢复
 
@@ -130,9 +125,9 @@ TabletSketch SHALL 使用本地打包的 Excalidraw 0.18.1 资源，不依赖网
 #### Scenario: 保存文件
 
 - **WHEN** 用户保存
-- **THEN** MUST 生成同名 PNG 与 `.excalidraw`
-- **AND** 默认目录为 `~/Pictures/TabletSketch/Sketches`
-- **AND** 文件名不得覆盖已有文件，除非用户确认
+- **THEN** MUST 将当前画布保存为标准 `.excalidraw`，保留元素与图片资源
+- **AND** 只有当目标版本与读取时一致才允许原子替换
+- **AND** 首次未选择项目时的默认项目目录为 `~/Pictures/TabletSketch/Sketches`
 
 ### Requirement: 素材库
 
@@ -165,13 +160,10 @@ TabletSketch SHALL 使用本地打包的 Excalidraw 0.18.1 资源，不依赖网
 - **AND** 插入后 MUST 处于选中态
 - **AND** MUST 不依赖 Excalidraw 素材侧栏是否已合并
 - **AND** 插入失败时 MUST 提示，不得静默无反应
-# sketch-document 变更增量（connect-multi-board-documents）
-
-## 新增需求
 
 ### Requirement: 画布文档由主进程统一持有
 
-应用 SHALL 在 Electron 主进程维护画布索引与每画布独立场景，作为多画布的唯一权威；renderer 的画布面板 MUST 共用同一份数据。
+应用 SHALL 在 Electron 主进程扫描项目文件、维护选择与版本，renderer 的画布面板 MUST 共用同一份数据。
 
 #### Scenario: 同一份数据
 
@@ -219,15 +211,19 @@ TabletSketch SHALL 使用本地打包的 Excalidraw 0.18.1 资源，不依赖网
 
 ### Requirement: 旧数据迁移
 
-应用 SHALL 在首次启动新文档层时迁移旧画布条目，不丢用户已有内容。
+应用 SHALL 仅在用户明确选择「导入旧画布」时，将旧版数据复制到当前项目，不得覆盖已有项目文件或删除旧数据。
 
-#### Scenario: 空壳条目迁移
+#### Scenario: 重试旧版复制
 
-- **WHEN** `index.json` 不存在且 renderer 传入旧 `localStorage["tablet.boards"]` 的条目作为 seed
-- **THEN** 应用 MUST 逐条建立画布（名称保留、元素数为 0）
-- **AND** 若同时传入当前场景，MUST 写入第一张画布，保住内存中已有的笔迹
+- **WHEN** 用户重复执行导入，或此前在文件发布后、复制记录写入前中断
+- **THEN** 对同一来源不得重复创建或覆盖，冲突必须提示
 
-#### Scenario: 幂等初始化
+### Requirement: 本机后台绘图
 
-- **WHEN** `index.json` 已存在
-- **THEN** 应用 MUST 直接加载，MUST NOT 用 seed 覆盖任何已有画布或场景
+应用 SHALL 通过当前用户独享目录下的 Unix socket 支持 `list/get/create/update`。命令始终要求明确的真实项目路径，不能启动或激活窗口，也不能执行任意命令。
+
+#### Scenario: 当前项目后台更新
+
+- **WHEN** CLI 在当前项目新建画布或更新非当前画布
+- **THEN** MUST 更新列表，不重新加载当前场景
+- **AND** 更新当前画布 MUST 返回 `BOARD_IN_USE`，其他更新 MUST 校验 `revision`

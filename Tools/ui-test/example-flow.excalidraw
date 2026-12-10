@@ -1,0 +1,14 @@
+{
+  "type": "excalidraw",
+  "version": 2,
+  "source": "TabletSketch",
+  "elements": [
+    {"id":"prepare","type":"rectangle","x":20,"y":30,"width":150,"height":72,"angle":0,"strokeColor":"#1e1e1e","backgroundColor":"#e7f5ff","fillStyle":"solid","strokeWidth":2,"strokeStyle":"solid","roughness":1,"opacity":100,"groupIds":[],"frameId":null,"roundness":{"type":3},"seed":1,"version":1,"versionNonce":1,"isDeleted":false,"boundElements":[{"id":"prepare-text","type":"text"},{"id":"next","type":"arrow"}],"updated":1,"link":null,"locked":false},
+    {"id":"prepare-text","type":"text","x":65,"y":54,"width":60,"height":25,"angle":0,"strokeColor":"#1e1e1e","backgroundColor":"transparent","fillStyle":"solid","strokeWidth":1,"strokeStyle":"solid","roughness":0,"opacity":100,"groupIds":[],"frameId":null,"roundness":null,"seed":2,"version":1,"versionNonce":2,"isDeleted":false,"boundElements":null,"updated":1,"link":null,"locked":false,"text":"准备","originalText":"准备","fontSize":20,"fontFamily":1,"textAlign":"center","verticalAlign":"middle","containerId":"prepare","autoResize":true,"lineHeight":1.25},
+    {"id":"queue","type":"rectangle","x":290,"y":30,"width":150,"height":72,"angle":0,"strokeColor":"#1e1e1e","backgroundColor":"#d3f9d8","fillStyle":"solid","strokeWidth":2,"strokeStyle":"solid","roughness":1,"opacity":100,"groupIds":[],"frameId":null,"roundness":{"type":3},"seed":3,"version":1,"versionNonce":3,"isDeleted":false,"boundElements":[{"id":"queue-text","type":"text"},{"id":"next","type":"arrow"}],"updated":1,"link":null,"locked":false},
+    {"id":"queue-text","type":"text","x":335,"y":54,"width":60,"height":25,"angle":0,"strokeColor":"#1e1e1e","backgroundColor":"transparent","fillStyle":"solid","strokeWidth":1,"strokeStyle":"solid","roughness":0,"opacity":100,"groupIds":[],"frameId":null,"roundness":null,"seed":4,"version":1,"versionNonce":4,"isDeleted":false,"boundElements":null,"updated":1,"link":null,"locked":false,"text":"入队","originalText":"入队","fontSize":20,"fontFamily":1,"textAlign":"center","verticalAlign":"middle","containerId":"queue","autoResize":true,"lineHeight":1.25},
+    {"id":"next","type":"arrow","x":174,"y":66,"width":111,"height":0,"angle":0,"strokeColor":"#1e1e1e","backgroundColor":"transparent","fillStyle":"solid","strokeWidth":2,"strokeStyle":"solid","roughness":1,"opacity":100,"groupIds":[],"frameId":null,"roundness":null,"seed":5,"version":1,"versionNonce":5,"isDeleted":false,"boundElements":null,"updated":1,"link":null,"locked":false,"points":[[0,0],[111,0]],"startBinding":{"elementId":"prepare","focus":0,"gap":4},"endBinding":{"elementId":"queue","focus":0,"gap":5},"startArrowhead":null,"endArrowhead":"arrow","elbowed":false}
+  ],
+  "appState": {"viewBackgroundColor":"#ffffff"},
+  "files": {}
+}

@@ -38,6 +38,14 @@ let hydrated = false;
 let pendingScene = null;
 let saveTimer = null;
 let boardUI = { boards: [], activeID: "" };
+let boardDetail = null;
+let projectState = null;
+let operation = null;
+let saveQueue = Promise.resolve(true);
+let savedScene = null;
+let loadGeneration = 0;
+let refreshPending = false;
+let subscribed = false;
 let boardUISetter = null;
 let switchingSetter = null;
 let switchStartedAt = 0;
@@ -122,6 +130,8 @@ function sceneJSON() {
 }
 
 function loadScene(json) {
+  const generation = ++loadGeneration;
+  hydrated = false;
   pendingScene = json;
   if (!excalidrawAPI) {
     hydrated = true;
@@ -141,6 +151,7 @@ function loadScene(json) {
     excalidrawAPI.history.clear();
     pendingScene = null;
     hydrated = true;
+    savedScene = sceneJSON();
     return;
   }
   try {
@@ -173,14 +184,22 @@ function loadScene(json) {
     }
     excalidrawAPI.history.clear();
     if (!savedCamera && elements.length > 0) {
-      setTimeout(() => excalidrawAPI?.scrollToContent(elements, { fitToContent: true }), 60);
+      setTimeout(() => {
+        if (generation === loadGeneration && sceneJSON() === savedScene) {
+          excalidrawAPI?.scrollToContent(elements, { fitToContent: true });
+          savedScene = sceneJSON();
+        }
+      }, 60);
     }
   } catch (error) {
     console.error("load scene failed", error);
-    showToast("画布读取失败，已打开空白画板", "error");
+    showToast("画布读取失败，已暂停保存", "error");
+    return false;
   }
   pendingScene = null;
+  savedScene = sceneJSON();
   hydrated = true;
+  return true;
 }
 
 function publishBoards(activeID, boardsJson) {
@@ -197,25 +216,87 @@ function publishBoards(activeID, boardsJson) {
 
 function beginSwitch() {
   switchStartedAt = performance.now();
-  switchingSetter?.(true);
+  if (switchingSetter) switchingSetter(true);
+  const stage = document.querySelector(".ts-stage");
+  if (stage) stage.inert = true;
 }
 
 function finishSwitch() {
-  const elapsed = performance.now() - switchStartedAt;
+  const started = switchStartedAt;
+  const elapsed = performance.now() - started;
   const delay = Math.max(0, 180 - elapsed);
-  setTimeout(() => switchingSetter?.(false), delay);
+  setTimeout(() => { if (switchStartedAt === started && !operation) endSwitch(); }, delay);
 }
 
 function endSwitch() {
   switchingSetter?.(false);
+  const stage = document.querySelector(".ts-stage");
+  if (stage) stage.inert = false;
 }
 
-function currentSceneForBoardRequest() {
-  if (saveTimer) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
+function clearSaveTimer() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+}
+
+function saveCurrent() {
+  clearSaveTimer();
+  if (!hydrated || !boardUI.activeID) return Promise.resolve(true);
+  const target = projectState;
+  const id = boardUI.activeID;
+  const scene = sceneJSON();
+  const elements = excalidrawAPI.getSceneElements().filter((element) => !element.isDeleted).length;
+  saveQueue = saveQueue.then(async () => {
+    if (scene === savedScene) return true;
+    try {
+      const result = await boardClient.save({ project: target?.project, id, revision: target?.revision, scene, elements });
+      if (!result?.ok) throw new Error(result?.message || "画布保存失败");
+      if (target === projectState && id === boardUI.activeID) {
+        if (target) target.revision = result.revision;
+        savedScene = scene;
+      }
+      return true;
+    } catch (error) {
+      showToast(error.message, "error");
+      return false;
+    }
+  });
+  return saveQueue;
+}
+
+function selection() {
+  return { project: projectState?.project, activeId: boardUI.activeID };
+}
+
+async function runBoardAction(action, { flush = true } = {}) {
+  if (operation) return false;
+  beginSwitch();
+  operation = (async () => {
+    try {
+      if (flush && !await saveCurrent()) return false;
+      return applyBoardResult(await action());
+    } catch (error) {
+      showToast(error.message, "error");
+      return false;
+    }
+  })();
+  try { return await operation; } finally {
+    operation = null;
+    endSwitch();
+    if (refreshPending) refreshBoardList();
   }
-  return sceneJSON();
+}
+
+async function refreshBoardList() {
+  refreshPending = true;
+  if (operation || !projectState) return;
+  refreshPending = false;
+  const target = projectState;
+  try {
+    const result = await boardClient.list();
+    if (target === projectState && !operation && result.project === target.project && result.activeId === boardUI.activeID) applyBoardResult(result);
+    else if (operation) refreshPending = true;
+  } catch (error) { showToast(error.message, "error"); }
 }
 
 async function exportPNG(scale = 2, padding = 24, background = "white") {
@@ -348,30 +429,41 @@ function aiJSON() {
 
 // 画布操作统一走 board-client：正式环境落主进程文档层，离屏/浏览器落 localStorage。
 // 两套入口（浮岛面板、原生按钮）共用这里，任一侧操作后广播 ts:boards:state 让两侧一起刷新。
-function applyBoardResult(result, { switching = false } = {}) {
+function applyBoardResult(result) {
+  if (result?.canceled) return false;
   if (!result || result.ok === false) {
-    if (switching) endSwitch();
     showToast(result?.message || "画布操作失败，已保持原画布", "error");
     return false;
   }
+  if (typeof result.scene === "string") {
+    projectState = result.project ? { project: result.project, revision: result.revision } : null;
+  }
   publishBoards(result.activeId, JSON.stringify(toNativeBoards(result.boards)));
-  boardsChangedEvent({ boards: result.boards, activeId: result.activeId });
+  boardDetail = { boards: result.boards, activeId: result.activeId, project: result.project, warnings: result.warnings };
+  boardsChangedEvent(boardDetail);
   if (typeof result.scene === "string") loadScene(result.scene);
-  if (switching) finishSwitch();
+  if (result.imported !== undefined) showToast(`已导入 ${result.imported} 张旧画布`);
+  if (result.warnings?.length) showToast(`${result.warnings[0].id}：${result.warnings[0].message}`, "error");
   return true;
 }
 
-async function initBoards() {
-  // seed 用旧 localStorage 的条目，首次启动时把空壳名字迁成真实画布
-  let seed = [];
+function legacySeed() {
   try {
     const parsed = JSON.parse(localStorage.getItem("tablet.boards") || "null");
-    if (Array.isArray(parsed?.boards)) seed = parsed.boards;
+    if (Array.isArray(parsed?.boards)) return parsed.boards;
   } catch {
-    /* 忽略损坏数据 */
+    return [];
   }
-  const result = await boardClient.init({ seed, scene: pendingScene || "" });
-  applyBoardResult(result);
+  return [];
+}
+
+async function initBoards() {
+  if (!subscribed && boardClient.projects()) {
+    subscribed = true;
+    boardClient.subscribe(refreshBoardList);
+    document.addEventListener("ts:menu-open-project", () => window.deckSketch.requestOpenProject());
+  }
+  return runBoardAction(() => boardClient.init({ seed: legacySeed(), scene: pendingScene || "" }), { flush: hydrated });
 }
 
 window.deckSketch = {
@@ -379,37 +471,14 @@ window.deckSketch = {
   getAIJSON: aiJSON,
   getScene: sceneJSON,
   loadScene,
-  // 退出前同步提交防抖中的最后一笔，主进程 before-quit 会 await 它
   flushScene: async () => {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    if (!hydrated) return true;
-    try {
-      await boardClient.save({
-        id: boardUI.activeID,
-        scene: sceneJSON(),
-        elements: excalidrawAPI ? getNonDeletedElements(excalidrawAPI.getSceneElements()).length : 0
-      });
-    } catch (error) {
-      console.warn("flush scene failed", error);
-    }
-    return true;
+    if (operation && !await operation) return false;
+    return saveCurrent();
   },
   initBoards: () => initBoards(),
-  // 浮岛面板挂载晚于画布初始化时，用它主动同步一次当前状态
   getBoardState: () => {
-    if (!boardUI.boards.length) return false;
-    boardsChangedEvent({
-      boards: boardUI.boards.map((b) => ({
-        id: b.id,
-        name: b.title,
-        elements: b.elementCount || 0,
-        updated: b.modifiedAt || 0
-      })),
-      activeId: boardUI.activeID
-    });
+    if (!boardDetail) return false;
+    boardsChangedEvent(boardDetail);
     return true;
   },
   activateBoard: (activeID, boardsJson, scene) => {
@@ -424,32 +493,21 @@ window.deckSketch = {
     return true;
   },
   endSwitch,
-  requestSwitchBoard: async (id) => {
+  requestHandwriting: () => runBoardAction(() => boardClient.handwriting(selection())),
+  requestOpenProject: () => runBoardAction(() => boardClient.openProject(selection())),
+  requestRefreshProject: () => runBoardAction(() => boardClient.refresh({ ...selection(), dirty: sceneJSON() !== savedScene })),
+  requestImportLegacy: () => runBoardAction(() => boardClient.importLegacy({ ...selection(), seed: legacySeed() })),
+  requestSwitchBoard: (id) => {
     if (!id || id === boardUI.activeID) return false;
-    beginSwitch();
-    const result = await boardClient.switch({ id, scene: currentSceneForBoardRequest() });
-    return applyBoardResult(result, { switching: true });
+    return runBoardAction(() => boardClient.switch({ ...selection(), id }));
   },
-  requestCreateBoard: async () => {
-    beginSwitch();
-    const result = await boardClient.create({ scene: currentSceneForBoardRequest() });
-    return applyBoardResult(result, { switching: true });
-  },
-  requestRenameBoard: async (id, title) => {
-    const result = await boardClient.rename({ id, name: title });
-    if (!result || result.ok === false) {
-      showToast(result?.message || "重命名失败", "error");
-      return false;
-    }
-    publishBoards(result.activeId, JSON.stringify(toNativeBoards(result.boards)));
-    boardsChangedEvent({ boards: result.boards, activeId: result.activeId });
-    return true;
-  },
-  requestDeleteBoard: async (id) => {
-    if (id === boardUI.activeID) beginSwitch();
-    const result = await boardClient.remove({ id, scene: currentSceneForBoardRequest() });
-    return applyBoardResult(result, { switching: id === boardUI.activeID });
-  },
+  requestCreateBoard: () => runBoardAction(() => boardClient.create(selection())),
+  requestRenameBoard: (id, name) => runBoardAction(() => boardClient.rename({
+    ...selection(), id, name, revision: id === boardUI.activeID ? projectState?.revision : boardDetail?.boards.find((board) => board.id === id)?.revision
+  })),
+  requestDeleteBoard: (id) => runBoardAction(() => boardClient.remove({
+    ...selection(), id, revision: id === boardUI.activeID ? projectState?.revision : boardDetail?.boards.find((board) => board.id === id)?.revision
+  })),
   clear: () => {
     excalidrawAPI?.updateScene({
       elements: [],
@@ -813,18 +871,16 @@ function App() {
             post("ready");
           }, 80);
         }}
-        onChange={(elements, appState) => {
-          if (!hydrated) return;
-          if (saveTimer) clearTimeout(saveTimer);
+        onChange={() => {
+          if (!hydrated || operation || !boardUI.activeID) return;
+          clearSaveTimer();
+          const target = projectState;
+          const id = boardUI.activeID;
           saveTimer = setTimeout(() => {
-            saveTimer = null;
-            const count = getNonDeletedElements(elements).length;
-            // 带上 boardId：即使切换时旧 save 在途，也会写回原画布而不是新画布
-            boardClient.save({ id: boardUI.activeID, scene: sceneJSON(), elements: count }).catch((error) => {
-              console.warn("autosave failed", error);
-            });
+            if (target === projectState && id === boardUI.activeID && !operation) saveCurrent();
           }, 1000);
         }}
+        viewModeEnabled={(!!boardDetail?.project && !boardUI.activeID) || switching}
         renderTopRightUI={() => (
           <div className="deck-actions">
             <LibraryPicker />

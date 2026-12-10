@@ -224,7 +224,21 @@ function createBoardStore(userDataDir, sketchesDir) {
     return { ...snapshot(updated), scene: await readScene(userDataDir, activeId), ok: true };
   }
 
-  return { list, init, save, create, switchTo, rename, remove, indexPath: indexPath(userDataDir) };
+  async function readLegacy() {
+    const index = await readIndex(userDataDir);
+    return Promise.all((index?.boards || []).map(async (board) => {
+      let scene;
+      try {
+        scene = await fsp.readFile(scenePath(userDataDir, board.id), "utf8");
+      } catch (error) {
+        if (error.code !== "ENOENT" || board.elements) return { ...board, scene: null };
+        scene = "";
+      }
+      return { ...board, scene };
+    }));
+  }
+
+  return { list, init, save, create, switchTo, rename, remove, readLegacy, indexPath: indexPath(userDataDir) };
 }
 
 module.exports = { createBoardStore, boardsDir };

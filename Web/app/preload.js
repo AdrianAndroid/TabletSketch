@@ -37,6 +37,10 @@ contextBridge.exposeInMainWorld("tsBoards", {
   switch: (payload) => ipcRenderer.invoke("ts:boards:switch", payload),
   rename: (payload) => ipcRenderer.invoke("ts:boards:rename", payload),
   delete: (payload) => ipcRenderer.invoke("ts:boards:delete", payload),
+  handwriting: (payload) => ipcRenderer.invoke("ts:boards:handwriting", payload),
+  openProject: (payload) => ipcRenderer.invoke("ts:boards:openProject", payload),
+  refresh: (payload) => ipcRenderer.invoke("ts:boards:refresh", payload),
+  importLegacy: (payload) => ipcRenderer.invoke("ts:boards:importLegacy", payload),
   onChange: (handler) => {
     const listener = () => handler();
     ipcRenderer.on("ts:boards:changed", listener);
@@ -94,6 +98,10 @@ ipcRenderer.on("menu:settings", () => {
 
 ipcRenderer.on("menu:save", () => {
   emit("ts:menu-save");
+});
+
+ipcRenderer.on("menu:open-project", () => {
+  emit("ts:menu-open-project");
 });
 
 ipcRenderer.on("menu:open", () => {

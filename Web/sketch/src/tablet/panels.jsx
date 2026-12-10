@@ -106,7 +106,7 @@ function relativeBoardTime(value) {
 
 // 画布切换的唯一入口：切换、重命名、删除、新建都在这里。
 // 左上角曾经有一套重复的切换胶囊（BoardSwitcher），已并入本面板。
-export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate }) {
+export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate, project }) {
   const [renaming, setRenaming] = useState(null);
   const [confirming, setConfirming] = useState(null);
   const inputRef = useRef(null);
@@ -148,8 +148,24 @@ export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate 
         </button>
       }
     >
+      {window.tsBoards?.openProject && (
+        <div className="ts-project" data-ts-ui>
+          <div title={project?.directory}>{project?.directory?.split("/").filter(Boolean).at(-1) || project?.directory || "手写工作区"}</div>
+          <div className="ts-project-actions">
+            {project?.directory && <button type="button" className="ts-btn" onClick={() => window.deckSketch.requestHandwriting()}>返回手写工作区</button>}
+            <button type="button" className="ts-btn" onClick={() => window.deckSketch.requestOpenProject()}>打开项目</button>
+            <button type="button" className="ts-btn" disabled={!project?.directory} onClick={() => window.deckSketch.requestRefreshProject()}>刷新</button>
+            <button type="button" className="ts-btn" disabled={!project?.directory} onClick={() => window.deckSketch.requestImportLegacy()}>导入旧画布</button>
+          </div>
+          {project?.warnings?.length > 0 && (
+            <ul className="ts-project-warnings" aria-label="项目提示">
+              {project.warnings.map(({ id, message }, index) => <li key={`${id}-${index}`}>{id}：{message}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
       {boards.length === 0 ? (
-        <div className="ts-empty">还没有其他画布</div>
+        <div className="ts-empty">还没有画布，可新建第一张</div>
       ) : (
         boards.map((board) => {
           const isActive = board.id === active;
@@ -185,7 +201,7 @@ export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate 
           if (confirming === board.id) {
             return (
               <div key={board.id} className="ts-board-confirm">
-                <span>删除「{board.name}」？</span>
+                <span>{project?.directory ? `将磁盘文件「${board.id}」移到废纸篓？` : `删除「${board.name}」？`}</span>
                 <div className="ts-board-confirm-actions">
                   <button type="button" className="ts-btn" onClick={() => setConfirming(null)}>
                     取消

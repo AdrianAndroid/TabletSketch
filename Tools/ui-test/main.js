@@ -4,28 +4,33 @@
 // 用法：
 //   Web/app/node_modules/.bin/electron Tools/ui-test/main.js
 //
-// 结果同时打印到 stdout 和 /tmp/ts-ui-test.json。
+// 结果打印到 stdout，临时项目与独立 profile 在结束时清理。
 
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs");
-const { createBoardStore } = require(path.join(__dirname, "../../Web/app/boards.js"));
+const { createProjectStore } = require("../../Web/app/projects");
+const { emptyScene } = require("../../Web/app/project-files");
+const { startSocket, request } = require("../../Web/app/draw-socket");
 
-app.setPath("userData", "/tmp/ts-ui-test-profile");
+const temp = fs.mkdtempSync("/tmp/ts-ui-");
+const projectA = path.join(temp, "A");
+const projectB = path.join(temp, "B");
+fs.mkdirSync(projectA);
+fs.mkdirSync(projectB);
+fs.writeFileSync(path.join(projectA, "00 起始.excalidraw"), emptyScene);
+fs.mkdirSync(path.join(temp, "profile"));
+app.setPath("userData", path.join(temp, "profile"));
 if (app.dock) app.dock.hide();
 
-// 与主进程同款画布文档层：离屏回归要覆盖真实的 IPC 落盘链路
-const boards = createBoardStore(app.getPath("userData"), path.join(app.getPath("pictures"), "TabletSketch", "Sketches"));
-const call = (fn) => async (_event, payload) => {
-  try { return await fn(payload); } catch (error) { return { ok: false, message: error.message }; }
-};
-ipcMain.handle("ts:boards:list", call(() => boards.list()));
-ipcMain.handle("ts:boards:init", call((p) => boards.init(p)));
-ipcMain.handle("ts:boards:save", call((p) => boards.save(p)));
-ipcMain.handle("ts:boards:create", call((p) => boards.create(p)));
-ipcMain.handle("ts:boards:switch", call((p) => boards.switchTo(p)));
-ipcMain.handle("ts:boards:rename", call((p) => boards.rename(p)));
-ipcMain.handle("ts:boards:delete", call((p) => boards.remove(p)));
+let win;
+const boards = createProjectStore({ userData: app.getPath("userData"), defaultProject: projectA, handwritingDefault: true,
+  changed: () => win?.webContents.send("ts:boards:changed") });
+for (const method of ["list", "init", "save", "create", "switch", "rename", "delete", "refresh", "importLegacy"]) {
+  ipcMain.handle(`ts:boards:${method}`, (_event, payload) => boards.ui(method, payload));
+}
+ipcMain.handle("ts:boards:handwriting", (_event, payload) => boards.ui("handwriting", payload));
+ipcMain.handle("ts:boards:openProject", (_event, payload) => boards.ui("open", { ...payload, directory: payload.project ? projectB : projectA }));
 
 const ROOT = path.resolve(__dirname, "../..");
 const INDEX = path.join(ROOT, "Resources/Sketch/index.html");
@@ -1285,18 +1290,15 @@ const SCENARIO = String.raw`(async () => {
 
     // 持久化验证：从主进程文档层重新 list（跨渲染进程读取，等价于刷新后恢复）
     const listed = await window.tsBoards.list();
-    const persistedInfo = {
-      count: (listed.boards || []).length,
-      hasActive: (listed.boards || []).some((b) => b.id === listed.activeId),
-      hasScene: typeof listed.scene === "string" && listed.scene.length > 0,
-      sceneElements: (() => { try { return JSON.parse(listed.scene).elements.length; } catch { return -1; } })()
-    };
+    const project = listed.project;
+    const active = listed.activeId;
+    const onDisk = listed.boards.find((board) => board.id === active);
+    const persistedInfo = { count: listed.boards.length, hasActive: !!active, sceneElements: onDisk?.elements };
     log("画布文档：刷新后可恢复列表", persistedInfo.count === finalCount && persistedInfo.hasActive, JSON.stringify(persistedInfo));
     log("画布文档：当前画布场景已落盘", persistedInfo.sceneElements === beforeSwitchElements, JSON.stringify(persistedInfo));
 
-    // 恢复干净场景，避免影响后续专项
-    window.tabletSketch.clearCanvas();
-    await sleep(120);
+    const marker = { project, active, scene: window.deckSketch.getScene() };
+    return { results, marker };
   }
 
   return results;
@@ -1341,8 +1343,9 @@ const SCALE_SCENARIO = String.raw`(async () => {
 })()`;
 
 app.whenReady().then(async () => {
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     show: false,
+    focusable: false,
     width: 1200,
     height: 760,
     webPreferences: {
@@ -1354,19 +1357,49 @@ app.whenReady().then(async () => {
   });
 
   let results = [];
+  let service;
   try {
+    const socket = path.join(temp, "draw.sock");
+    service = await startSocket(socket, boards.command);
     await win.loadFile(INDEX);
-    await waitFor(win, "!!document.body");
-    // 清理上次运行写入的本地配置，保证每次从默认布局开始，避免测试间相互污染。
-    await win.webContents.executeJavaScript(`(() => {
-      for (const key of Object.keys(localStorage)) {
-        if (key.startsWith("tablet.")) localStorage.removeItem(key);
-      }
-    })()`, true);
-    await win.reload();
-    await waitFor(win, "!!(window.tabletSketch && window.tabletSketch.ready)");
+    await waitFor(win, "!!document.querySelector('.ts-stage') && window.deckSketch?.getBoardState()");
     await new Promise((r) => setTimeout(r, 600));
-    results = await win.webContents.executeJavaScript(SCENARIO, true);
+    const scenario = await win.webContents.executeJavaScript(SCENARIO, true);
+    results = scenario.results;
+    await win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('tablet:demo', { detail: 'canvas' }))`);
+    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('手写工作区')");
+    await win.webContents.executeJavaScript("window.deckSketch.requestOpenProject()");
+    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('A')");
+    const marker = await win.webContents.executeJavaScript(`(async () => ({ active: (await window.tsBoards.list()).activeId, scene: window.deckSketch.getScene() }))()`);
+    const flow = fs.readFileSync(path.join(__dirname, "example-flow.excalidraw"), "utf8");
+    const created = await request(socket, { command: "create", project: projectA, name: "后台绘图", scene: flow });
+    if (!created.ok) throw new Error(`${created.code}: ${created.message}`);
+    await waitFor(win, "Array.from(document.querySelectorAll('.ts-board-name')).some(el => el.textContent === '后台绘图')");
+    const preserved = await win.webContents.executeJavaScript(`window.deckSketch.getScene() === ${JSON.stringify(marker.scene)}`);
+    const current = await boards.ui("list");
+    results.push({ name: "后台绘图：实时列表更新，当前场景不变且窗口未聚焦", ok: created.ok && preserved && current.activeId === marker.active && !win.isFocused() });
+    await win.webContents.executeJavaScript(`window.deckSketch.requestSwitchBoard(${JSON.stringify(created.id)})`);
+    const types = await win.webContents.executeJavaScript("window.tabletSketch.getSceneElements().map(el => el.type).sort()");
+    results.push({ name: "后台绘图：示例恢复为矩形、文本和箭头", ok: JSON.stringify(types) === JSON.stringify(["arrow", "rectangle", "rectangle", "text", "text"]) });
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.ts-project button')).find(el => el.textContent === '返回手写工作区').click()`);
+    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('手写工作区')");
+    const handwriting = await win.webContents.executeJavaScript("window.tabletSketch.getSceneElements().some(el => el.id === 'board-doc-rect')");
+    results.push({ name: "手写工作区：退出辅助项目后恢复原来的笔迹", ok: handwriting });
+    await win.webContents.executeJavaScript("window.deckSketch.requestOpenProject()");
+    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.ts-project button')).find(el => el.textContent === '打开项目').click()`);
+    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('B')");
+    results.push({ name: "项目面板：点击入口切换到空项目", ok: (await boards.ui("list")).project.endsWith('/B') });
+    await win.webContents.executeJavaScript("window.deckSketch.requestCreateBoard()");
+    const editing = await boards.ui("list");
+    await win.webContents.executeJavaScript(`window.tabletSketch.loadScene(${flow})`);
+    const diskFile = path.join(projectB, editing.activeId);
+    fs.writeFileSync(diskFile, flow.replace('"source": "TabletSketch"', '"source": "外部修改"'));
+    const blocked = await win.webContents.executeJavaScript(`(async () => {
+      const expected = window.deckSketch.getScene();
+      const result = await window.deckSketch.requestOpenProject();
+      return result === false && window.deckSketch.getScene() === expected;
+    })()`);
+    results.push({ name: "项目切换：保存冲突保留内存编辑和外部磁盘文件", ok: blocked && fs.readFileSync(diskFile, "utf8").includes('"外部修改"') });
 
     // 放大窗口再验证 UI 等比缩放；基准是启动时的 1200×760。
     win.setSize(1600, 1013);
@@ -1374,7 +1407,7 @@ app.whenReady().then(async () => {
     const scaleResults = await win.webContents.executeJavaScript(SCALE_SCENARIO, true);
     results = results.concat(scaleResults);
   } catch (error) {
-    results = [{ name: "测试中断", ok: false, detail: error.message }];
+    results.push({ name: "测试中断", ok: false, detail: error.message });
   }
 
   const failed = results.filter((r) => !r.ok);
@@ -1384,6 +1417,8 @@ app.whenReady().then(async () => {
   }
   console.log(`\n${results.length - failed.length}/${results.length} 通过`);
 
-  fs.writeFileSync("/tmp/ts-ui-test.json", JSON.stringify(results, null, 2));
+  win.destroy();
+  await service?.close();
+  fs.rmSync(temp, { recursive: true, force: true });
   app.exit(failed.length ? 1 : 0);
 });

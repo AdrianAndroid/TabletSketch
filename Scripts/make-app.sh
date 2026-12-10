@@ -27,7 +27,7 @@ mv "$APP/Contents/MacOS/Electron" "$APP/Contents/MacOS/TabletSketch"
 # 应用本体：主进程脚本 + 前端产物 + HID 二进制
 RES="$APP/Contents/Resources/app"
 mkdir -p "$RES/bin"
-cp "$ROOT/Web/app/main.js" "$ROOT/Web/app/preload.js" "$ROOT/Web/app/hid-bridge.js" "$ROOT/Web/app/boards.js" "$RES/"
+cp "$ROOT/Web/app/"{main,preload,hid-bridge,boards,projects,project-files,draw-cli,draw-socket}.js "$RES/"
 cp "$ROOT/Web/app/package.json" "$RES/"
 cp -R "$ROOT/Resources/Sketch" "$RES/sketch"
 # 菜单栏模板图标：由 Tools/make-tray-icon.swift 生成，禁止手改 PNG

@@ -132,6 +132,7 @@ export function TabletShell({ onOpenSettings }) {
   // 读数板是否展开：收起时组件卸载，订阅随之停止。
   const [teleOpen, setTeleOpen] = useState(true);
   const [boards, setBoards] = useState([]);
+  const [project, setProject] = useState({ directory: null, warnings: [] });
   const [activeBoard, setActiveBoard] = useState(null);
   const [islandPos, setIslandPos] = useState(loadIslandPos);
   const [islandDragging, setIslandDragging] = useState(false);
@@ -304,6 +305,7 @@ export function TabletShell({ onOpenSettings }) {
         updatedAt: Number(b.updated) || b.updatedAt || 0
       })));
       setActiveBoard(detail.activeId || null);
+      setProject({ directory: detail.project, warnings: detail.warnings || [] });
     };
     const onState = (event) => apply(event.detail);
     window.addEventListener("ts:boards:state", onState);
@@ -843,6 +845,8 @@ export function TabletShell({ onOpenSettings }) {
     if (openPanel === "canvas") {
       return (
         <CanvasPanel
+          key={project.directory || "local"}
+          project={project}
           {...common}
           boards={boards}
           active={activeBoard}

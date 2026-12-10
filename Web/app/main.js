@@ -18,13 +18,18 @@ const {
 const path = require("node:path");
 const fsp = require("node:fs/promises");
 const { HidBridge } = require("./hid-bridge");
-const { createBoardStore } = require("./boards");
+const { createProjectStore } = require("./projects");
+const { socketPath, startSocket } = require("./draw-socket");
+const { createBoard, fileName, projectPath, errorResult } = require("./project-files");
 
-// 画布文档层：索引与每画布场景由主进程持有，两套入口共用。
-// 惰性初始化，确保 getPath 在 app ready 之后调用。
 let boardStore = null;
+let drawService = null;
 function getBoards() {
-  if (!boardStore) boardStore = createBoardStore(app.getPath("userData"), sketchDir());
+  if (!boardStore) boardStore = createProjectStore({
+    userData: app.getPath("userData"), defaultProject: sketchDir(), handwritingDefault: true,
+    trash: (file) => shell.trashItem(file),
+    changed: () => { if (win && !win.isDestroyed()) win.webContents.send("ts:boards:changed"); }
+  });
   return boardStore;
 }
 
@@ -39,6 +44,7 @@ const DEV = !!process.env.TS_DEV;
 let win = null;
 let hid = null;
 let tray = null;
+let quitting = false;
 
 // 默认保存位置按 AGENTS.md R4：~/Pictures/TabletSketch/Sketches
 function sketchDir() {
@@ -53,12 +59,17 @@ ipcMain.handle("ts:save-scene", async (_event, { name, scene } = {}) => {
   try {
     const dir = sketchDir();
     await fsp.mkdir(dir, { recursive: true });
-    const file = path.join(dir, `${safeName(name)}.excalidraw`);
-    // 先写临时文件再改名，避免写一半掉电把原文件毁掉
-    const tmp = `${file}.tmp`;
-    await fsp.writeFile(tmp, JSON.stringify(scene, null, 2), "utf8");
-    await fsp.rename(tmp, file);
-    return { ok: true, filePath: file };
+    const root = await projectPath(dir);
+    const base = safeName(name).replace(/^\.+/, "") || "未命名画板";
+    for (let n = 1; ; n += 1) {
+      const id = fileName(n === 1 ? base : `${base} ${n}`);
+      try {
+        await createBoard(root, id, JSON.stringify(scene, null, 2));
+        return { ok: true, filePath: path.join(root, id) };
+      } catch (error) {
+        if (error.code !== "FILE_CONFLICT") throw error;
+      }
+    }
   } catch (error) {
     return { ok: false, message: error.message };
   }
@@ -87,25 +98,23 @@ ipcMain.handle("ts:reveal-sketches", () => {
   return { ok: true, dir };
 });
 
-// ---- 多画布文档：主进程权威，renderer 两套入口共用 ----
-async function boardCall(fn, args) {
-  try {
-    const result = await fn(getBoards(), args);
-    if (win && !win.isDestroyed()) win.webContents.send("ts:boards:changed");
-    return result;
-  } catch (error) {
-    console.error("[boards]", error);
-    return { ok: false, message: error.message };
-  }
+for (const method of ["list", "init", "save", "create", "switch", "rename", "delete", "refresh", "importLegacy", "handwriting"]) {
+  ipcMain.handle(`ts:boards:${method}`, (event, payload) => {
+    if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画板窗口" };
+    return getBoards().ui(method, payload);
+  });
 }
 
-ipcMain.handle("ts:boards:list", () => boardCall((store) => store.list()));
-ipcMain.handle("ts:boards:init", (_event, payload) => boardCall((store, p) => store.init(p), payload));
-ipcMain.handle("ts:boards:save", (_event, payload) => boardCall((store, p) => store.save(p), payload));
-ipcMain.handle("ts:boards:create", (_event, payload) => boardCall((store, p) => store.create(p), payload));
-ipcMain.handle("ts:boards:switch", (_event, payload) => boardCall((store, p) => store.switchTo(p), payload));
-ipcMain.handle("ts:boards:rename", (_event, payload) => boardCall((store, p) => store.rename(p), payload));
-ipcMain.handle("ts:boards:delete", (_event, payload) => boardCall((store, p) => store.remove(p), payload));
+ipcMain.handle("ts:boards:openProject", async (event, payload) => {
+  if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画板窗口" };
+  try {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: "打开项目目录", properties: ["openDirectory"] });
+    if (canceled || !filePaths.length) return { canceled: true };
+    return getBoards().ui("open", { ...payload, directory: filePaths[0] });
+  } catch (error) {
+    return errorResult(error);
+  }
+});
 
 
 function buildMenu() {
@@ -121,9 +130,14 @@ function buildMenu() {
           click: () => win?.webContents.send("menu:save")
         },
         {
-          label: "打开画板…",
+          label: "打开项目…",
           accelerator: "CmdOrCtrl+O",
-          click: () => win?.webContents.send("menu:open")
+          click: () => {
+            const target = showBoard();
+            const request = () => target.webContents.send("menu:open-project");
+            if (target.webContents.isLoadingMainFrame()) target.webContents.once("did-finish-load", request);
+            else request();
+          }
         },
         { type: "separator" },
         {
@@ -249,20 +263,21 @@ function createWindow() {
   // 退出应用时 before-quit 已置 __tsBoardsFlushed，这里直接放行避免重复 flush。
   let closing = false;
   win.on("close", (event) => {
-    if (global.__tsBoardsFlushed || closing || !win || win.isDestroyed()) return;
-    closing = true;
+    if (global.__tsBoardsFlushed || !win || win.isDestroyed()) return;
     event.preventDefault();
+    if (closing) return;
+    closing = true;
     win.webContents
       .executeJavaScript("window.deckSketch?.flushScene?.()")
-      .catch(() => {})
-      .finally(() => {
-        if (win && !win.isDestroyed()) win.destroy();
-      });
+      .then((saved) => { if (saved !== false && win && !win.isDestroyed()) win.destroy(); })
+      .catch((error) => console.error("[boards]", error))
+      .finally(() => { closing = false; });
   });
 
   win.on("closed", () => {
     clearTimeout(releaseTimer);
     win = null;
+    getBoards().release();
     // R3.6 / app-lifecycle：窗口关闭即停止采集，应用继续驻留菜单栏
     hid?.stop();
     hid = null;
@@ -313,6 +328,9 @@ function showBoard() {
 }
 
 app.whenReady().then(() => {
+  startSocket(socketPath(), (data) => getBoards().command(data))
+    .then((service) => { drawService = service; })
+    .catch((error) => console.error("[draw]", error.message));
   buildMenu();
   buildTray();
   createWindow();
@@ -331,20 +349,23 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", async (event) => {
-  // 等 renderer 把防抖中的最后一笔落盘再退出；只做一次，避免卡住退出
   if (win && !win.isDestroyed() && !global.__tsBoardsFlushed) {
-    global.__tsBoardsFlushed = true;
     event.preventDefault();
+    if (quitting) return;
+    quitting = true;
     try {
-      await win.webContents.executeJavaScript("window.deckSketch?.flushScene?.()");
-    } catch {
-      /* 页面已销毁时忽略 */
+      if (await win.webContents.executeJavaScript("window.deckSketch?.flushScene?.()") === false) return;
+      global.__tsBoardsFlushed = true;
+      await drawService?.close();
+      app.quit();
+    } catch (error) {
+      console.error("[boards]", error);
+    } finally {
+      quitting = false;
     }
-    hid?.stop();
-    hid = null;
-    app.quit();
     return;
   }
+  drawService?.close();
   hid?.stop();
   hid = null;
 });

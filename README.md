@@ -26,7 +26,7 @@
 | 压感 / 倾斜读数 | ✅ 右上角实时显示原始压力与倾角 |
 | 窗口即板面 | ✅ 上按键带 64pt + 下手写区，比例按真机 |
 | 样式环 / 浮岛 / 素材库 | ✅ 两级同心环调样式，不依赖 Excalidraw 原生 chrome |
-| 画板存取 | ✅ `.excalidraw` 文件，⌘S 静默保存；多画布切换/改名/删除在浮岛「画布」面板 |
+| 项目画布 | ✅ 按目录管理可编辑的 `.excalidraw` 文件；`⌘S` 保存，画布面板可切换、改名、移到废纸篓 |
 | 状态栏图标 | ✅ 常驻菜单栏，左键开画板、右键菜单、关窗驻留 |
 | 深色模式 | ✅ 跟随系统，也可在设置 → 外观切换浅色/深色，即时生效 |
 
@@ -116,6 +116,36 @@ Scripts/install-local.sh               # 固定身份签名 + 覆盖安装到 /A
 签名身份固定为钥匙串里的 `MacAppControlDeck Self-Signed`（与主项目同一张本机自签证书），不签名不安装。找不到证书会直接失败，不会悄悄降级成 ad-hoc——否则每次重建「输入监控」授权都要重新点一遍。安装后可用 `codesign -d --requirements - /Applications/TabletSketch.app` 确认 designated requirement 是 `certificate root`，不是 `cdhash`。
 
 首次运行需要给 App 授权「输入监控」（系统设置 → 隐私与安全性 → 输入监控）。
+
+## 项目画布与 AI 后台绘图
+
+启动默认进入「手写工作区」，直接显示原来的画布和笔迹，不需要导入。目录项目和 AI 绘图是可选的辅助功能；进入项目后，可以在画布面板点「返回手写工作区」。
+
+- 点右侧浮岛的「画布 → 打开项目」，或按 `⌘O`，选择现有目录。应用只列出直属且有效的 `.excalidraw`；需求文档、图片和子目录不会被导入。空目录可点「新建画布」。每个项目记住上次选中的画布。
+- 手动复制或移走文件后，点「画布 → 刷新」，或重新打开项目。损坏、不可读或存在名称歧义的文件会在画布面板给出提示。
+- 画布约 1 秒自动保存，也可按 `⌘S`。切换前会保存当前编辑；外部改动或删除导致保存失败时，编辑内容仍留在当前窗口，不会覆盖外部版本。重命名会改变磁盘文件名，删除会移到系统废纸篓。
+- 旧版画布不会自动混入已有目录。先打开想接收旧画布的项目，再点「导入旧画布」；应用复制旧数据，不修改旧版文件，重试不覆盖已导入的画布。
+
+### 本机绘图 CLI
+
+先手动运行 TabletSketch。CLI 不会启动或激活应用，不需要联网；可直接写指定的其他项目。`--board` 使用 `list` 返回的 `id`（包括 `.excalidraw` 后缀，重命名后须重新查询）。需要 Node.js 22+；亦可使用应用包内 `Contents/Resources/app/draw-cli.js`。`--scene` 接受文件，或用 `-` 从标准输入读取。
+
+```bash
+CLI="$PWD/Web/app/draw-cli.js"  # 在仓库根目录运行
+PROJECT="$HOME/Desktop/弹窗治理需求-doc"  # 替换成你已有的项目目录
+node "$CLI" list --project "$PROJECT"
+node "$CLI" create --project "$PROJECT" --name '准备与入队' --scene Tools/ui-test/example-flow.excalidraw
+node "$CLI" get --project "$PROJECT" --board '准备与入队.excalidraw'
+```
+
+更新已有画布时，把 `get` 返回的 `revision` 传给 `update`。下面的示例替换整张画布；若要修改局部元素，请先用 `get` 读出 `scene` 后再修改，保留其他元素和 `files`。
+
+```bash
+REVISION="$(node "$CLI" get --project "$PROJECT" --board '准备与入队.excalidraw' | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).revision')"
+node "$CLI" update --project "$PROJECT" --board '准备与入队.excalidraw' --revision "$REVISION" --scene Tools/ui-test/example-flow.excalidraw
+```
+
+[示例场景](Tools/ui-test/example-flow.excalidraw) 包含两个步骤框、可编辑文字和连接箭头。CLI 始终输出单行 JSON；失败退出码为 `1`，可识别 `APP_NOT_RUNNING`、`INVALID_PROJECT`、`BOARD_NOT_FOUND`、`FILE_CONFLICT`、`REVISION_CONFLICT` 和 `BOARD_IN_USE` 等。遇到版本冲突先重新读取，遇到 `BOARD_IN_USE` 先在应用里切走。AI 新建当前项目的文件只刷新列表，不切换正在编辑的画布。
 
 ### 装到另一台 Mac
 

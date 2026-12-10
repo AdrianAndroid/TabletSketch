@@ -623,6 +623,27 @@ body.tablet-mode {
 }
 
 /* 画布行：切换主按钮 + 行内重命名 / 删除 */
+.ts-project {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+
+.ts-project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ts-project-warnings {
+  margin: 0;
+  padding-inline-start: 18px;
+  color: var(--ts-danger);
+  font-size: 11px;
+}
+
 .ts-board-row {
   display: flex;
   align-items: center;

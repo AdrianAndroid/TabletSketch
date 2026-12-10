@@ -21,6 +21,11 @@ function toast(message) {
 }
 
 export async function saveScene(name) {
+  if (window.tsBoards?.openProject) {
+    const ok = await window.deckSketch.flushScene();
+    if (ok) toast("已保存当前画布");
+    return { ok };
+  }
   const scene = buildScene();
 
   if (window.tsFiles?.save) {
@@ -41,6 +46,7 @@ export async function saveScene(name) {
 }
 
 export async function openScene() {
+  if (window.tsBoards?.openProject) return window.deckSketch.requestOpenProject();
   if (window.tsFiles?.open) {
     const result = await window.tsFiles.open();
     if (result.ok) {
