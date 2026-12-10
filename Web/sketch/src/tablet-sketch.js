@@ -964,9 +964,6 @@ function installTabletSketch(excalidrawApi) {
   document.addEventListener("ts:menu-save", () => {
     window.dispatchEvent(new CustomEvent("tablet:save"));
   });
-  document.addEventListener("ts:menu-open", () => {
-    window.dispatchEvent(new CustomEvent("tablet:open"));
-  });
   document.addEventListener("ts:open-style-ring", () => {
     window.dispatchEvent(new CustomEvent("tablet:open-style-ring"));
   });

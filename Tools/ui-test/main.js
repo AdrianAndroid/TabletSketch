@@ -428,7 +428,7 @@ const SCENARIO = String.raw`(async () => {
   log("更多含 样式环", has("样式环"), "");
   log("更多含 副本/删除/全选", has("副本") && has("删除") && has("全选"), "");
   log("更多含 图层与链接", has("图层与链接"), "");
-  log("更多含 保存/适应", has("保存画板") && has("适应画布"), "");
+  log("更多含 保存/适应", has("保存画布") && has("适应画布"), "");
   const styleRow = $$(".ts-panel .ts-row").find((r) => r.textContent.includes("样式环"));
   log("无选中时「样式环」置灰", !!styleRow && styleRow.classList.contains("is-disabled"), styleRow?.className || "missing");
   closePanel();
@@ -1367,9 +1367,9 @@ app.whenReady().then(async () => {
     const scenario = await win.webContents.executeJavaScript(SCENARIO, true);
     results = scenario.results;
     await win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('tablet:demo', { detail: 'canvas' }))`);
-    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('手写工作区')");
+    await waitFor(win, "document.querySelector('.ts-topbar-project')?.textContent === '手写工作区'");
     await win.webContents.executeJavaScript("window.deckSketch.requestOpenProject()");
-    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('A')");
+    await waitFor(win, "document.querySelector('.ts-topbar-project')?.textContent === 'A'");
     const marker = await win.webContents.executeJavaScript(`(async () => ({ active: (await window.tsBoards.list()).activeId, scene: window.deckSketch.getScene() }))()`);
     const flow = fs.readFileSync(path.join(__dirname, "example-flow.excalidraw"), "utf8");
     const created = await request(socket, { command: "create", project: projectA, name: "后台绘图", scene: flow });
@@ -1381,13 +1381,17 @@ app.whenReady().then(async () => {
     await win.webContents.executeJavaScript(`window.deckSketch.requestSwitchBoard(${JSON.stringify(created.id)})`);
     const types = await win.webContents.executeJavaScript("window.tabletSketch.getSceneElements().map(el => el.type).sort()");
     results.push({ name: "后台绘图：示例恢复为矩形、文本和箭头", ok: JSON.stringify(types) === JSON.stringify(["arrow", "rectangle", "rectangle", "text", "text"]) });
-    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.ts-project button')).find(el => el.textContent === '返回手写工作区').click()`);
-    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('手写工作区')");
+    await win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('tablet:demo', { detail: 'canvas' }))`);
+    await waitFor(win, "!!document.querySelector('.ts-canvas-tools button[title=\"返回手写工作区\"]')");
+    await win.webContents.executeJavaScript(`document.querySelector('.ts-canvas-tools button[title="返回手写工作区"]').click()`);
+    await waitFor(win, "document.querySelector('.ts-topbar-project')?.textContent === '手写工作区'");
     const handwriting = await win.webContents.executeJavaScript("window.tabletSketch.getSceneElements().some(el => el.id === 'board-doc-rect')");
     results.push({ name: "手写工作区：退出辅助项目后恢复原来的笔迹", ok: handwriting });
+    // 从手写工作区先进 A，再在 A 里打开 B：stub 按 payload.project 是否存在决定目标
     await win.webContents.executeJavaScript("window.deckSketch.requestOpenProject()");
-    await win.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.ts-project button')).find(el => el.textContent === '打开项目').click()`);
-    await waitFor(win, "document.querySelector('.ts-project')?.innerText.startsWith('B')");
+    await waitFor(win, "document.querySelector('.ts-topbar-project')?.textContent === 'A'");
+    await win.webContents.executeJavaScript("window.deckSketch.requestOpenProject()");
+    await waitFor(win, "document.querySelector('.ts-topbar-project')?.textContent === 'B'");
     results.push({ name: "项目面板：点击入口切换到空项目", ok: (await boards.ui("list")).project.endsWith('/B') });
     await win.webContents.executeJavaScript("window.deckSketch.requestCreateBoard()");
     const editing = await boards.ui("list");

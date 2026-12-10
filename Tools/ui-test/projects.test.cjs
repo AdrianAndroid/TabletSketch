@@ -152,6 +152,24 @@ test("并发保存、迟到保存、外部修改、删除与权限拒绝保护�
   await assert.rejects(fs.stat(file), { code: "ENOENT" });
 });
 
+test("导入外部画布：复制为新画布、重名加序号、导入后切过去", async (t) => {
+  const { root, a, store } = await setup(t);
+  await fs.writeFile(path.join(a, "已有.excalidraw"), sample("local"));
+  const state = await store.ui("init");
+  const src = path.join(root, "外部图.excalidraw");
+  await fs.writeFile(src, sample("imported"));
+  const first = await store.ui("importFile", { ...selection(state), source: src });
+  assert.equal(first.activeId, "外部图.excalidraw");
+  assert.equal(await fs.readFile(path.join(a, "外部图.excalidraw"), "utf8"), sample("imported"));
+  // 源文件是复制，不是移动
+  assert.equal(await fs.readFile(src, "utf8"), sample("imported"));
+  const second = await store.ui("importFile", { ...selection(first), source: src });
+  assert.equal(second.activeId, "外部图 2.excalidraw");
+  const bad = path.join(root, "坏.excalidraw");
+  await fs.writeFile(bad, "{");
+  assert.equal((await store.ui("importFile", { ...selection(second), source: bad })).code, "INVALID_SCENE");
+});
+
 test("真实 socket 与独立 CLI：跨项目、版本、当前画布和错误退出", async (t) => {
   const { root, a, b, store, changes } = await setup(t);
   const file = path.join(root, "draw.sock");

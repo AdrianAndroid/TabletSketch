@@ -77,6 +77,23 @@ export const Icons = {
 
   chevron: () => <Svg><path d="M7.5 5l5 5-5 5" /></Svg>,
 
+  back: () => <Svg><path d="M12.5 5l-5 5 5 5" /></Svg>,
+
+  refresh: () => (
+    <Svg>
+      <path d="M16.5 10a6.5 6.5 0 1 1-2-4.7" />
+      <path d="M16.8 2.8v4h-4" />
+    </Svg>
+  ),
+
+  import: () => (
+    <Svg>
+      <path d="M10 2.8v8.6" />
+      <path d="M6.6 8.1L10 11.5l3.4-3.4" />
+      <path d="M3.5 13.5v2.7h13v-2.7" />
+    </Svg>
+  ),
+
   plus: () => <Svg><path d="M10 4v12M4 10h12" /></Svg>,
 
   check: () => <Svg><path d="M4 10.5l4 4 8-9" /></Svg>,

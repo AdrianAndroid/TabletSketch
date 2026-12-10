@@ -4,7 +4,7 @@ import { MenuPanel, CanvasPanel, LibraryPanel, MorePanel } from "./panels";
 import { RadialMenu } from "./RadialMenu";
 import { StyleBubble } from "./StyleBubble";
 import { SettingsWindow } from "./settings/SettingsWindow";
-import { saveScene, openScene } from "./scene-files";
+import { saveScene } from "./scene-files";
 import { PadBand } from "./PadBand.jsx";
 import { PenTelemetry, PenTelemetryChip } from "./PenTelemetry.jsx";
 import { LeftStyleIsland } from "./LeftStyleIsland.jsx";
@@ -446,11 +446,31 @@ export function TabletShell({ onOpenSettings }) {
     return () => window.removeEventListener("tablet:mousepos", onMouse);
   }, [paintCursor]);
 
+  // 先设、后校准：界面不再"先乐观地改成目标工具"就完事。
+  // 画布内部若没接住这次切换，拖拽会被当成平移，而界面还显示矩形 —— 就是这个 bug 的成因。
   const applyTool = useCallback((name) => {
     const api = bridge();
     if (!api) return;
+    const readActual = () => {
+      try {
+        return api.getTool?.() ?? null;
+      } catch {
+        return null;
+      }
+    };
     api.setTool(name);
     setTool(name === "freedraw" ? "freedraw" : name);
+    requestAnimationFrame(() => {
+      const actual = readActual();
+      if (!actual || actual === name) return;
+      api.setTool(name);
+      requestAnimationFrame(() => {
+        const again = readActual();
+        if (!again) return;
+        // 重设仍不生效就跟随画布真值，宁可见面说实话，也不让它和画布各说各话。
+        if (again !== name) setTool(again === "freedraw" ? "freedraw" : again);
+      });
+    });
   }, []);
 
   const showToast = useCallback((text, ms = 1200) => {
@@ -689,12 +709,11 @@ export function TabletShell({ onOpenSettings }) {
     setBubble({ context, x: bx, y: by });
   }, [setRadialState]);
 
-  // 菜单栏的「保存画板」「打开画板…」，以及操作后的提示条
+  // 菜单栏的「保存画布」「打开项目…」，以及操作后的提示条
   useEffect(() => {
     const currentName = () =>
-      boards.find((board) => board.id === activeBoard)?.name || "未命名画板";
+      boards.find((board) => board.id === activeBoard)?.name || "未命名画布";
     const onSave = () => saveScene(currentName());
-    const onOpen = () => openScene();
     let timer = 0;
     const onToast = (event) => {
       setToastText(String(event.detail || ""));
@@ -702,11 +721,9 @@ export function TabletShell({ onOpenSettings }) {
       timer = window.setTimeout(() => setToastText(""), 2600);
     };
     window.addEventListener("tablet:save", onSave);
-    window.addEventListener("tablet:open", onOpen);
     window.addEventListener("ts:toast", onToast);
     return () => {
       window.removeEventListener("tablet:save", onSave);
-      window.removeEventListener("tablet:open", onOpen);
       window.removeEventListener("ts:toast", onToast);
       window.clearTimeout(timer);
     };
@@ -825,7 +842,10 @@ export function TabletShell({ onOpenSettings }) {
 
   const currentLabel = TOOL_LABEL[tool] || "选择";
   const currentBoardName =
-    boards.find((board) => board.id === activeBoard)?.name || "未命名画板";
+    boards.find((board) => board.id === activeBoard)?.name || "未命名画布";
+  const currentProjectName = project?.directory
+    ? project.directory.split("/").filter(Boolean).at(-1) || "项目"
+    : "手写工作区";
 
   const panelNode = useMemo(() => {
     if (!openPanel) return null;
@@ -834,7 +854,15 @@ export function TabletShell({ onOpenSettings }) {
       return (
         <MenuPanel
           {...common}
-          boardName={boards.find((board) => board.id === activeBoard)?.name}
+          canImport={!!project?.directory}
+          onOpenProject={() => {
+            setOpenPanel(null);
+            window.deckSketch?.requestOpenProject?.();
+          }}
+          onImport={() => {
+            setOpenPanel(null);
+            window.deckSketch?.requestImportFile?.();
+          }}
           onSettings={() => {
             setOpenPanel(null);
             setSettingsOpen(true);
@@ -883,9 +911,13 @@ export function TabletShell({ onOpenSettings }) {
   return (
     <div className="ts-layer" data-ts-ui="" onClick={(event) => event.stopPropagation()}>
       {/* 按键带：窗口顶部就是真机的按键带，整条可拖窗口、双击最大化 */}
-      <div className="ts-band" onDoubleClick={() => window.dispatchEvent(new Event("ts:maximize"))}>
+      <div className="ts-band" onDoubleClick={() => window.tsSystem?.toggleMaximize?.()}>
         <div className="ts-band-head">
-        <div className="ts-topbar-left">
+        <div className="ts-topbar-left" data-ts-nodrag="">
+          <span className="ts-topbar-project" title={project?.directory || "手写工作区"}>
+            {currentProjectName}
+          </span>
+          <span className="ts-topbar-crumb">›</span>
           <span className="ts-topbar-title">{currentBoardName}</span>
           <span className="ts-topbar-sep" />
           <span className="ts-topbar-tool">{currentLabel}</span>
@@ -956,6 +988,14 @@ export function TabletShell({ onOpenSettings }) {
               : slot.action === "lock"
                 ? toolLocked
                 : false;
+            const keyIndex = layout.surfaces.onboardKeys.ids.indexOf(slot.id);
+            const keyLabel = keyIndex >= 0 ? `（板载键 ${keyIndex + 1}）` : "";
+            const hint =
+              slot.action === "lock"
+                ? toolLocked
+                  ? "（已锁定工具）"
+                  : "（绘制后保持工具）"
+                : keyLabel;
             return (
               <button
                 key={slot.id}
@@ -963,15 +1003,7 @@ export function TabletShell({ onOpenSettings }) {
                 className={`ts-cell${selected ? " is-on" : ""}${
                   slot.panel && openPanel === slot.panel ? " is-open" : ""
                 }`}
-                title={`${slot.label}${
-                  slot.action === "lock"
-                    ? toolLocked
-                      ? "（已锁定工具）"
-                      : "（绘制后保持工具）"
-                    : index < 8
-                      ? `（板载键 ${index + 1}）`
-                      : ""
-                }`}
+                title={`${slot.label}${hint}`}
                 onClick={() => activate(slot)}
               >
                 <Icon />

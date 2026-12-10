@@ -104,7 +104,7 @@ function createBoardStore(userDataDir, sketchesDir) {
     if (typeof provided === "string" && provided) return provided;
     if (!sketchesDir) return "";
     try {
-      const file = path.join(sketchesDir, `${String(name || "未命名画板").replace(/[/\\:*?"<>|]/g, "-")}.excalidraw`);
+      const file = path.join(sketchesDir, `${String(name || "未命名画布").replace(/[/\\:*?"<>|]/g, "-")}.excalidraw`);
       return await fsp.readFile(file, "utf8");
     } catch {
       return "";
@@ -124,7 +124,7 @@ function createBoardStore(userDataDir, sketchesDir) {
       : [];
     const boards = incoming.length
       ? incoming
-      : [{ id: newId(), name: "未命名画板", updated: Date.now(), elements: 0 }];
+      : [{ id: newId(), name: "未命名画布", updated: Date.now(), elements: 0 }];
     const firstScene = await legacySceneFor(boards[0].name, scene);
     if (firstScene) boards[0].elements = countSceneElements(firstScene);
     index = { version: INDEX_VERSION, activeId: boards[0].id, boards };

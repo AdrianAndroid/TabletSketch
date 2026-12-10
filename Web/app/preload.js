@@ -24,7 +24,9 @@ contextBridge.exposeInMainWorld("tsEnv", {
 
 // 系统级操作：目前只有「打开输入监控设置页」（顶栏权限提示可点）
 contextBridge.exposeInMainWorld("tsSystem", {
-  openInputMonitoring: () => ipcRenderer.send("ts:open-input-monitoring")
+  openInputMonitoring: () => ipcRenderer.send("ts:open-input-monitoring"),
+  toggleMaximize: () => ipcRenderer.send("ts:toggle-maximize"),
+  revealProject: (directory) => ipcRenderer.invoke("ts:reveal-project", { directory })
 });
 
 // 多画布文档：主进程是索引与场景的唯一权威，浮岛面板与原生按钮共用这套通道。
@@ -41,6 +43,7 @@ contextBridge.exposeInMainWorld("tsBoards", {
   openProject: (payload) => ipcRenderer.invoke("ts:boards:openProject", payload),
   refresh: (payload) => ipcRenderer.invoke("ts:boards:refresh", payload),
   importLegacy: (payload) => ipcRenderer.invoke("ts:boards:importLegacy", payload),
+  importFile: (payload) => ipcRenderer.invoke("ts:boards:importFile", payload),
   onChange: (handler) => {
     const listener = () => handler();
     ipcRenderer.on("ts:boards:changed", listener);
@@ -104,12 +107,12 @@ ipcRenderer.on("menu:open-project", () => {
   emit("ts:menu-open-project");
 });
 
-ipcRenderer.on("menu:open", () => {
-  emit("ts:menu-open");
-});
-
 ipcRenderer.on("menu:style-ring", () => {
   emit("ts:open-style-ring");
+});
+
+ipcRenderer.on("menu:reveal-project", () => {
+  emit("ts:menu-reveal-project");
 });
 
 // 兜底：页面已经装好但 ts:ready 错过了（例如 preload 加载顺序异常）

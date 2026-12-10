@@ -72,7 +72,7 @@ function libraryItemsFor(entries) {
 }
 
 async function mergeSelectedLibraries(entries, openLibraryMenu = false) {
-  if (!excalidrawAPI) throw new Error("画板还没有准备好");
+  if (!excalidrawAPI) throw new Error("画布还没有准备好");
   const libraryItems = libraryItemsFor(entries);
   if (libraryItems.length === 0) throw new Error("素材库为空");
   await excalidrawAPI.updateLibrary({
@@ -300,9 +300,9 @@ async function refreshBoardList() {
 }
 
 async function exportPNG(scale = 2, padding = 24, background = "white") {
-  if (!excalidrawAPI) throw new Error("画板还没有准备好");
+  if (!excalidrawAPI) throw new Error("画布还没有准备好");
   const all = getNonDeletedElements(excalidrawAPI.getSceneElements());
-  if (all.length === 0) throw new Error("画板还是空的，先画点内容");
+  if (all.length === 0) throw new Error("画布还是空的，先画点内容");
 
   const appState = excalidrawAPI.getAppState();
   const selected = selectedElementsWithBindings(all, appState.selectedElementIds);
@@ -333,9 +333,9 @@ async function exportPNG(scale = 2, padding = 24, background = "white") {
 }
 
 function aiJSON() {
-  if (!excalidrawAPI) throw new Error("画板还没有准备好");
+  if (!excalidrawAPI) throw new Error("画布还没有准备好");
   const all = getNonDeletedElements(excalidrawAPI.getSceneElements());
-  if (all.length === 0) throw new Error("画板还是空的，先画点内容");
+  if (all.length === 0) throw new Error("画布还是空的，先画点内容");
 
   const appState = excalidrawAPI.getAppState();
   const selected = selectedElementsWithBindings(all, appState.selectedElementIds);
@@ -462,6 +462,7 @@ async function initBoards() {
     subscribed = true;
     boardClient.subscribe(refreshBoardList);
     document.addEventListener("ts:menu-open-project", () => window.deckSketch.requestOpenProject());
+    document.addEventListener("ts:menu-reveal-project", () => window.deckSketch.requestRevealProject());
   }
   return runBoardAction(() => boardClient.init({ seed: legacySeed(), scene: pendingScene || "" }), { flush: hydrated });
 }
@@ -497,6 +498,13 @@ window.deckSketch = {
   requestOpenProject: () => runBoardAction(() => boardClient.openProject(selection())),
   requestRefreshProject: () => runBoardAction(() => boardClient.refresh({ ...selection(), dirty: sceneJSON() !== savedScene })),
   requestImportLegacy: () => runBoardAction(() => boardClient.importLegacy({ ...selection(), seed: legacySeed() })),
+  requestImportFile: () => runBoardAction(() => boardClient.importFile(selection())),
+  requestRevealProject: () => {
+    const dir = boardUI.project?.directory;
+    if (!dir) return false;
+    window.tsSystem?.revealProject?.(dir);
+    return true;
+  },
   requestSwitchBoard: (id) => {
     if (!id || id === boardUI.activeID) return false;
     return runBoardAction(() => boardClient.switch({ ...selection(), id }));
@@ -887,7 +895,7 @@ function App() {
             <button
               type="button"
               className="deck-action"
-              title="复制画板或选中内容为 PNG（⌘⇧C）"
+              title="复制画布或选中内容为 PNG（⌘⇧C）"
               onClick={() => post("copyRequested")}
             >
               复制图片

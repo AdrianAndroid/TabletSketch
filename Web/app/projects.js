@@ -1,7 +1,7 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { createBoardStore } = require("./boards");
-const { emptyScene, digest, fail, errorResult, fileName, boardPath, projectPath, scan, readBoard, createBoard, replaceBoard, atomicPublish } = require("./project-files");
+const { emptyScene, digest, fail, errorResult, fileName, boardPath, projectPath, scan, readBoard, createBoard, replaceBoard, atomicPublish, parseScene, MAX_SCENE } = require("./project-files");
 
 function createProjectStore({ userData, defaultProject, trash, changed = () => {}, handwritingDefault = false }) {
   const prefsFile = path.join(userData, "projects.json");
@@ -199,6 +199,25 @@ function createProjectStore({ userData, defaultProject, trash, changed = () => {
       }
       const result = editing.id ? await info(root) : await choose(root);
       return { ...result, imported: count, warnings: [...result.warnings, ...importWarnings] };
+    },
+    // 把一个外部 .excalidraw 复制成当前项目里的一张新画布；重名自动加序号，导入后直接切过去。
+    async importFile(payload) {
+      const root = checkEditing(payload);
+      const source = await fs.realpath(payload.source);
+      const stat = await fs.stat(source);
+      if (!stat.isFile()) fail("INVALID_SCENE", "选择的不是文件");
+      if (stat.size > MAX_SCENE) fail("INVALID_SCENE", "文件超过 20 MiB");
+      const raw = await fs.readFile(source, "utf8");
+      parseScene(raw);
+      const base = path.basename(source).replace(/\.excalidraw$/i, "").trim() || "导入的画布";
+      let board;
+      for (let n = 1; !board; n += 1) {
+        try { board = await createNamed(root, n === 1 ? base : `${base} ${n}`, raw); } catch (error) {
+          if (error.code !== "FILE_CONFLICT") throw error;
+        }
+      }
+      const { ...result } = await choose(root, board.id);
+      return { ...result, imported: 1 };
     }
   };
 

@@ -52,7 +52,7 @@ function sketchDir() {
 }
 
 function safeName(name) {
-  return String(name || "未命名画板").replace(/[/\\:*?"<>|]/g, "-").slice(0, 60);
+  return String(name || "未命名画布").replace(/[/\\:*?"<>|]/g, "-").slice(0, 60);
 }
 
 ipcMain.handle("ts:save-scene", async (_event, { name, scene } = {}) => {
@@ -60,7 +60,7 @@ ipcMain.handle("ts:save-scene", async (_event, { name, scene } = {}) => {
     const dir = sketchDir();
     await fsp.mkdir(dir, { recursive: true });
     const root = await projectPath(dir);
-    const base = safeName(name).replace(/^\.+/, "") || "未命名画板";
+    const base = safeName(name).replace(/^\.+/, "") || "未命名画布";
     for (let n = 1; ; n += 1) {
       const id = fileName(n === 1 ? base : `${base} ${n}`);
       try {
@@ -78,7 +78,7 @@ ipcMain.handle("ts:save-scene", async (_event, { name, scene } = {}) => {
 ipcMain.handle("ts:open-scene", async () => {
   try {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-      title: "打开画板",
+      title: "打开画布",
       defaultPath: sketchDir(),
       properties: ["openFile"],
       filters: [{ name: "Excalidraw", extensions: ["excalidraw", "json"] }]
@@ -100,13 +100,13 @@ ipcMain.handle("ts:reveal-sketches", () => {
 
 for (const method of ["list", "init", "save", "create", "switch", "rename", "delete", "refresh", "importLegacy", "handwriting"]) {
   ipcMain.handle(`ts:boards:${method}`, (event, payload) => {
-    if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画板窗口" };
+    if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画布窗口" };
     return getBoards().ui(method, payload);
   });
 }
 
 ipcMain.handle("ts:boards:openProject", async (event, payload) => {
-  if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画板窗口" };
+  if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画布窗口" };
   try {
     const { canceled, filePaths } = await dialog.showOpenDialog(win, { title: "打开项目目录", properties: ["openDirectory"] });
     if (canceled || !filePaths.length) return { canceled: true };
@@ -114,6 +114,30 @@ ipcMain.handle("ts:boards:openProject", async (event, payload) => {
   } catch (error) {
     return errorResult(error);
   }
+});
+
+// 导入一个外部 .excalidraw 到当前项目：选文件 → 复制成新画布 → 切到它。
+ipcMain.handle("ts:boards:importFile", async (event, payload) => {
+  if (event.sender !== win?.webContents) return { ok: false, code: "ACCESS_DENIED", message: "不是当前画布窗口" };
+  try {
+    const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+      title: "导入画布",
+      properties: ["openFile"],
+      filters: [{ name: "Excalidraw", extensions: ["excalidraw"] }]
+    });
+    if (canceled || !filePaths?.length) return { canceled: true };
+    return getBoards().ui("importFile", { ...payload, source: filePaths[0] });
+  } catch (error) {
+    return errorResult(error);
+  }
+});
+
+// 在访达中显示当前项目目录
+ipcMain.handle("ts:reveal-project", async (event, payload) => {
+  const { shell } = require("electron");
+  if (typeof payload?.directory !== "string" || !payload.directory) return { ok: false, message: "当前不在项目中" };
+  shell.showItemInFolder(payload.directory);
+  return { ok: true, directory: payload.directory };
 });
 
 
@@ -125,7 +149,7 @@ function buildMenu() {
         { role: "about", label: "关于 TabletSketch" },
         { type: "separator" },
         {
-          label: "保存画板",
+          label: "保存画布",
           accelerator: "CmdOrCtrl+S",
           click: () => win?.webContents.send("menu:save")
         },
@@ -138,6 +162,11 @@ function buildMenu() {
             if (target.webContents.isLoadingMainFrame()) target.webContents.once("did-finish-load", request);
             else request();
           }
+        },
+        {
+          label: "在访达中显示当前项目",
+          accelerator: "CmdOrCtrl+Shift+R",
+          click: () => win?.webContents.send("menu:reveal-project")
         },
         { type: "separator" },
         {
@@ -192,10 +221,9 @@ function createWindow() {
     height: 760,
     minWidth: 900,
     minHeight: 560,
-    // 只能靠拖窗口边缘等比放大：双击标题栏缩放 / 绿色按钮全屏都会让画布
-    // 面积突变而 UI 缩放按整窗比例计算，所以这里一律禁用。
-    maximizable: false,
-    fullscreenable: false,
+    // 画布是流式 px 布局（不按整窗比例缩放），所以最大化与全屏都可以放开。
+    maximizable: true,
+    fullscreenable: true,
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#121212" : "#ffffff",
     titleBarStyle: "hiddenInset",
@@ -215,9 +243,13 @@ function createWindow() {
   // 用户点状态栏图标 / Dock / Command+Tab 时才真正激活。
   win.once("ready-to-show", () => win.showInactive());
 
-  // 双保险：系统级双击标题栏 / 全屏手势若绕过 maximizable，也立刻退回
-  win.on("maximize", () => win.unmaximize());
-  win.on("enter-full-screen", () => win.setFullScreen(false));
+  // 双击按键带 = 在最大化与还原之间切换（自己实现，不依赖系统标题栏双击）
+  ipcMain.on("ts:toggle-maximize", (event) => {
+    if (event.sender !== win?.webContents) return;
+    if (win.isFullScreen()) win.setFullScreen(false);
+    else if (win.isMaximized()) win.unmaximize();
+    else win.maximize();
+  });
 
   win.loadFile(RENDERER);
 
@@ -287,7 +319,7 @@ function createWindow() {
 }
 
 // ---- 状态栏图标：常驻入口（R0 / app-lifecycle）----
-// 左键直接开画板，右键才出菜单。macOS 上一旦 setContextMenu，左键就只会弹菜单，
+// 左键直接显示窗口，右键才出菜单。macOS 上一旦 setContextMenu，左键就只会弹菜单，
 // 所以这里不设置上下文菜单，改用 popUpContextMenu。
 function buildTray() {
   if (tray) return;
@@ -300,9 +332,9 @@ function buildTray() {
   tray.setToolTip("TabletSketch");
 
   const menu = Menu.buildFromTemplate([
-    { label: "打开画板", click: () => showBoard() },
+    { label: "显示 TabletSketch", click: () => showBoard() },
     {
-      label: "打开草图文件夹",
+      label: "打开手写画布文件夹",
       click: () => {
         const dir = sketchDir();
         fsp.mkdir(dir, { recursive: true }).then(() => shell.openPath(dir));

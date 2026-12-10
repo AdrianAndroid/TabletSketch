@@ -1,4 +1,4 @@
-/** 画板文件的读写。浏览器环境和 Electron 各走一条路，调用方不用关心。
+/** 画布文件的读写。浏览器环境和 Electron 各走一条路，调用方不用关心。
  *
  *  Electron 下 `window.tsFiles` 由 preload 通过 contextBridge 注入，直接写
  *  `~/Pictures/TabletSketch/Sketches`；纯浏览器打开时退回到下载 / 选择文件。
@@ -38,7 +38,7 @@ export async function saveScene(name) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `${name || "画板"}.excalidraw`;
+  link.download = `${name || "画布"}.excalidraw`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   toast("已导出 .excalidraw");
@@ -68,7 +68,7 @@ export async function openScene() {
       try {
         const data = JSON.parse(await file.text());
         window.tabletSketch?.loadScene?.(data);
-        toast("已打开画板");
+        toast("已打开画布");
         resolve({ ok: true });
       } catch {
         toast("这个文件不是有效的 .excalidraw");

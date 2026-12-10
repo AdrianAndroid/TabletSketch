@@ -73,7 +73,7 @@ function lsEnsure(seed, scene) {
     : [];
   const boards = incoming.length
     ? incoming.map((s) => ({ id: newId(), name: s.name.trim(), elements: 0, updated: Date.now() }))
-    : [{ id: newId(), name: "未命名画板", elements: 0, updated: Date.now() }];
+    : [{ id: newId(), name: "未命名画布", elements: 0, updated: Date.now() }];
   state = { boards, activeId: boards[0].id, scenes: {} };
   if (typeof scene === "string" && scene) state.scenes[boards[0].id] = scene;
   lsWrite(state);
@@ -170,6 +170,7 @@ export const boardClient = {
   openProject: (payload) => window.tsBoards.openProject(payload),
   refresh: (payload) => window.tsBoards.refresh(payload),
   importLegacy: (payload) => window.tsBoards.importLegacy(payload),
+  importFile: (payload) => window.tsBoards.importFile(payload),
   list: () => backend().list(),
   init: (payload) => backend().init(payload),
   save: (payload) => backend().save(payload),

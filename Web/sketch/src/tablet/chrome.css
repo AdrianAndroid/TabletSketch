@@ -93,6 +93,18 @@ body.tablet-mode {
   color: var(--ts-text);
 }
 
+/* 项目名只读、不换行，过长省略；完整路径放 title */
+.ts-topbar-project {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ts-topbar-crumb {
+  opacity: 0.5;
+}
+
 .ts-topbar-sep {
   width: 1px;
   height: 11px;
@@ -627,19 +639,62 @@ body.tablet-mode {
   color: var(--ts-accent);
 }
 
-/* 画布行：切换主按钮 + 行内重命名 / 删除 */
-.ts-project {
-  display: grid;
-  gap: 6px;
-  margin: 0 0 8px;
-  padding: 6px;
-  overflow-wrap: anywhere;
+/* 画布面板顶部工具带：一条窄条，方块图标按钮，文字只在悬停提示里 */
+.ts-canvas-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: calc(30px * var(--ts-ui-scale));
+  margin: 0 0 calc(6px * var(--ts-ui-scale));
+  padding: 0 2px;
 }
 
-.ts-project-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.ts-canvas-tools-spacer {
+  flex: 1;
+}
+
+.ts-canvas-tools button {
+  width: calc(26px * var(--ts-ui-scale));
+  height: calc(26px * var(--ts-ui-scale));
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--ts-text-dim);
+}
+
+.ts-canvas-tools button:hover:not(:disabled) {
+  background: var(--ts-line);
+  color: var(--ts-text);
+}
+
+.ts-canvas-tools button:disabled {
+  opacity: 0.3;
+}
+
+.ts-canvas-tools svg {
+  width: calc(16px * var(--ts-ui-scale));
+  height: calc(16px * var(--ts-ui-scale));
+}
+
+/* 旧版画布迁移提示：只有真有残留数据时才出现，不占常驻位置 */
+.ts-legacy-hint {
+  display: block;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 5px 8px;
+  border: 1px dashed var(--ts-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ts-text-dim);
+  font: inherit;
+  font-size: calc(11px * var(--ts-ui-scale));
+  text-align: left;
+  pointer-events: auto;
+}
+
+.ts-legacy-hint:hover {
+  color: var(--ts-text);
+  border-color: var(--ts-accent);
 }
 
 .ts-project-warnings {

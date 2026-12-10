@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { exportToSvg } from "@excalidraw/excalidraw";
 import { Icons } from "./icons";
-import { saveScene, openScene } from "./scene-files";
+import { saveScene } from "./scene-files";
 
 /** 下拉面板的公共外壳：标题 + 内容 + 可选页脚。 */
 function Panel({ title, side, onClose, footer, children, width = 264 }) {
@@ -43,25 +43,20 @@ function Row({ icon, label, hint, onClick, danger, active, disabled }) {
 
 // ---------------------------------------------------------------- 菜单
 
-export function MenuPanel({ side, onClose, onSettings, boardName }) {
+export function MenuPanel({ side, onClose, onSettings, onOpenProject, onImport, canImport }) {
   const [confirming, setConfirming] = useState(false);
-
-  const save = () => {
-    saveScene(boardName);
-    onClose();
-  };
-
-  const open = () => {
-    openScene();
-    onClose();
-  };
 
   return (
     <Panel title="菜单" side={side} onClose={onClose}>
       <Row icon="style" label="设置…" hint="⌘," onClick={onSettings} />
       <div className="ts-divider" />
-      <Row icon="canvas" label="打开画板…" onClick={open} />
-      <Row icon="library" label="保存画板" hint="⌘S" onClick={save} />
+      <Row icon="canvas" label="打开项目…" hint="⌘O" onClick={onOpenProject} />
+      <Row
+        icon="import"
+        label="导入 .excalidraw…"
+        disabled={!canImport}
+        onClick={onImport}
+      />
       <div className="ts-divider" />
       {confirming ? (
         <div className="ts-confirm">
@@ -109,7 +104,17 @@ function relativeBoardTime(value) {
 export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate, project }) {
   const [renaming, setRenaming] = useState(null);
   const [confirming, setConfirming] = useState(null);
+  const [legacyDismissed, setLegacyDismissed] = useState(false);
   const inputRef = useRef(null);
+  // 旧版把画布存在浏览器本地；只有真的还有残留时才提示迁移，平时不占位。
+  const [legacyCount] = useState(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("tablet.boards") || "null");
+      return Array.isArray(parsed?.boards) ? parsed.boards.length : 0;
+    } catch {
+      return 0;
+    }
+  });
 
   useEffect(() => {
     if (!renaming) return;
@@ -148,22 +153,56 @@ export function CanvasPanel({ side, onClose, boards, active, onSelect, onCreate,
         </button>
       }
     >
-      {window.tsBoards?.openProject && (
-        <div className="ts-project" data-ts-ui>
-          <div title={project?.directory}>{project?.directory?.split("/").filter(Boolean).at(-1) || project?.directory || "手写工作区"}</div>
-          <div className="ts-project-actions">
-            {project?.directory && <button type="button" className="ts-btn" onClick={() => window.deckSketch.requestHandwriting()}>返回手写工作区</button>}
-            <button type="button" className="ts-btn" onClick={() => window.deckSketch.requestOpenProject()}>打开项目</button>
-            <button type="button" className="ts-btn" disabled={!project?.directory} onClick={() => window.deckSketch.requestRefreshProject()}>刷新</button>
-            <button type="button" className="ts-btn" disabled={!project?.directory} onClick={() => window.deckSketch.requestImportLegacy()}>导入旧画布</button>
-          </div>
-          {project?.warnings?.length > 0 && (
-            <ul className="ts-project-warnings" aria-label="项目提示">
-              {project.warnings.map(({ id, message }, index) => <li key={`${id}-${index}`}>{id}：{message}</li>)}
-            </ul>
-          )}
-        </div>
+      <div className="ts-canvas-tools" data-ts-ui>
+        {project?.directory ? (
+          <button
+            type="button"
+            className="ts-icon-btn"
+            title="返回手写工作区"
+            onClick={() => window.deckSketch?.requestHandwriting?.()}
+          >
+            <Icons.back />
+          </button>
+        ) : (
+          <span />
+        )}
+        <span className="ts-canvas-tools-spacer" />
+        <button
+          type="button"
+          className="ts-icon-btn"
+          title="刷新项目"
+          disabled={!project?.directory}
+          onClick={() => window.deckSketch?.requestRefreshProject?.()}
+        >
+          <Icons.refresh />
+        </button>
+        <button
+          type="button"
+          className="ts-icon-btn"
+          title="导入 .excalidraw"
+          disabled={!project?.directory}
+          onClick={() => window.deckSketch?.requestImportFile?.()}
+        >
+          <Icons.import />
+        </button>
+      </div>
+      {project?.warnings?.length > 0 && (
+        <ul className="ts-project-warnings" aria-label="项目提示">
+          {project.warnings.map(({ id, message }, index) => <li key={`${id}-${index}`}>{id}：{message}</li>)}
+        </ul>
       )}
+      {legacyCount > 0 && !legacyDismissed && project?.directory ? (
+        <button
+          type="button"
+          className="ts-legacy-hint"
+          onClick={() => {
+            setLegacyDismissed(true);
+            window.deckSketch?.requestImportLegacy?.();
+          }}
+        >
+          发现 {legacyCount} 张旧画布 · 点此导入
+        </button>
+      ) : null}
       {boards.length === 0 ? (
         <div className="ts-empty">还没有画布，可新建第一张</div>
       ) : (
@@ -413,7 +452,7 @@ export function MorePanel({ side, onClose, slots, onPick, boardName }) {
       <Row icon="selectAll" label="全选" hint="⌘A" onClick={() => quick("selectAll")} />
       <Row icon="layers" label="图层与链接…" onClick={() => quick("native")} />
       <div className="ts-divider" />
-      <Row icon="save" label="保存画板" hint="⌘S" onClick={() => quick("save")} />
+      <Row icon="save" label="保存画布" hint="⌘S" onClick={() => quick("save")} />
       <Row icon="fit" label="适应画布" onClick={() => quick("fit")} />
       <div className="ts-divider" />
       {slots.length === 0 ? (
